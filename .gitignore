@@ -1,0 +1,16 @@
+# environments and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# licensed / downloaded data: never committed (anchored so code packages named data/ stay tracked)
+/data/raw/
+/data/cache/
+/data/processed/
+/logs/
+/scratch/
+
+# local-only result files that embed row-level vendor data
+/results/private/
