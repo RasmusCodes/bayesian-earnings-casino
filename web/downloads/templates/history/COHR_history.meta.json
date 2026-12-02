@@ -1,0 +1,43 @@
+{
+ "schema": "bec.template_history",
+ "schema_version": "1.0",
+ "generated_at": "2026-12-01T06:19:41Z",
+ "package_version": "0.1.0",
+ "model_version": "bec-0.1.0",
+ "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+ "experiment_id": "TEMPLATE-COHR",
+ "config": {},
+ "config_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+ "data_provenance": [
+  {
+   "source": "SEC EDGAR XBRL companyfacts (data.sec.gov)",
+   "licence": "public domain (US government)",
+   "key": "sec"
+  }
+ ],
+ "result_kind": "in_sample",
+ "columns": [
+  "period_end",
+  "revenue",
+  "gross_profit",
+  "gross_margin",
+  "opex",
+  "operating_income",
+  "da",
+  "ebitda",
+  "nonop",
+  "pretax",
+  "tax",
+  "tax_rate",
+  "net_income",
+  "eps_diluted",
+  "shares",
+  "cfo",
+  "capex",
+  "fcf",
+  "other_cash",
+  "sbc",
+  "operating_income_fallback"
+ ],
+ "rows": 45
+}

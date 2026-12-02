@@ -1,0 +1,618 @@
+"""Run the pre-registered research (reports/PREREGISTRATION.md) on the WRDS event panel.
+
+    python scripts/run_research.py beat          # section A  (beat/miss probabilities, H1-H3)
+    python scripts/run_research.py surprise      # sections B, C (surprise distributions, H4; accuracy, H5)
+    python scripts/run_research.py reaction      # section E (market reaction, H6-H7)
+    python scripts/run_research.py decision      # section F (needs surprise + reaction outputs; H8-H9)
+    python scripts/run_research.py sensitivity   # section G (prior sensitivity)
+    python scripts/run_research.py samplers      # section H (our HMC/Gibbs vs NumPyro NUTS)
+    python scripts/run_research.py all
+
+Public outputs (aggregates only) go to results/<section>/; per-event predictions (they embed licensed I/B/E/S and
+CRSP values) go to results/private/, which git ignores.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+from scipy import stats  # noqa: E402
+
+from bec.export.writer import write_csv, write_json  # noqa: E402
+from bec.research import metrics as M  # noqa: E402
+from bec.research import beat_models as BM  # noqa: E402
+from bec.research import surprise_models as SM  # noqa: E402
+
+EVENTS = ROOT / "data" / "processed" / "events.parquet"
+RES = ROOT / "results"
+PRIV = RES / "private"
+VAL_YEARS = list(range(2015, 2019))
+TEST_YEARS = list(range(2019, 2026))
+EXT_YEARS = [2026]
+PRED_YEARS = VAL_YEARS + TEST_YEARS + EXT_YEARS
+PROV_IBES = ["ibes", "crsp"]
+
+
+def period_of(dates: pd.Series) -> np.ndarray:
+    y = dates.dt.year.to_numpy()
+    return np.select([y < 2015, y < 2019, y < 2026], ["train", "validation", "test"], "extension")
+
+
+def weeks(dates: pd.Series) -> np.ndarray:
+    iso = dates.dt.isocalendar()
+    return (iso.year.astype(int) * 100 + iso.week.astype(int)).to_numpy()
+
+
+def log(msg: str) -> None:
+    print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+def load_events() -> pd.DataFrame:
+    ev = pd.read_parquet(EVENTS)
+    return ev[ev.anndats >= "2003-01-01"].copy()
+
+
+# ============================================================================================ A. beat models
+def section_beat(ev: pd.DataFrame, targets: list[str] | None = None) -> dict:
+    out_all = {}
+    PRIV.mkdir(parents=True, exist_ok=True)
+    for target in (targets or list(BM.TARGETS)):
+        t0 = time.time()
+        d = BM.target_sample(ev, target)
+        mem = d.sp500.to_numpy()
+        per = period_of(d.anndats)
+        hls = {"B1": [None, 3.0, 1.0], "B2": [None, 3.0, 1.0], "B3": [None, 5.0, 3.0, 2.0]}
+        counts = {h: BM.company_counts(d, h) for h in {None, 5.0, 3.0, 2.0, 1.0}}
+        cand: dict[str, dict] = {"B0": {"-": BM.predict_b0(d)}}
+        cand["B1"] = {str(h): BM.predict_b1(d, h, mem) for h in hls["B1"]}
+        cand["B2"] = {str(h): BM.predict_b2(d, counts[h]) for h in hls["B2"]}
+        b3_fits: dict[str, list] = {}
+        cand["B3"] = {}
+        for h in hls["B3"]:
+            fl: list = []
+            cand["B3"][str(h)] = BM.predict_b3(d, h, counts[h], fits=fl)
+            b3_fits[str(h)] = [f.__dict__ for f in fl]
+        val = mem & (per == "validation")
+
+        def pick(model):
+            scores = {}
+            for k, p in cand[model].items():
+                ok = val & np.isfinite(p)
+                scores[k] = float(M.log_loss(d.y[ok], p[ok]).mean())
+            best = min(scores, key=scores.get)
+            return best, scores
+
+        sel = {}
+        for mdl in ("B1", "B2", "B3"):
+            sel[mdl] = pick(mdl)
+        h3 = None if sel["B3"][0] == "None" else float(sel["B3"][0])
+        X = BM.feature_matrix(d, target, cand["B3"][sel["B3"][0]])
+        b4_store: dict = {}
+        log(f"{target}: B4 HMC fits ...")
+        cand["B4"] = {"hmc": BM.predict_b4(d, X, PRED_YEARS, seed=7, store=b4_store)}
+        cand["B5"] = {str(C): BM.predict_b5(d, X, PRED_YEARS, C) for C in (0.01, 0.1, 1.0, 10.0)}
+        sel["B4"] = ("hmc", {})
+        sel["B5"] = pick("B5")
+        final = {m: cand[m][sel[m][0]] if m in sel else cand[m]["-"] for m in ("B0", "B1", "B2", "B3", "B4", "B5")}
+        P = pd.DataFrame(final)
+        # common evaluation sample: members, every model has a prediction
+        common = mem & np.all(np.isfinite(P.to_numpy()), axis=1)
+        summary = {"target": target, "selection": {m: {"chosen": s[0], "validation_log_loss": s[1]} for m, s in sel.items()},
+                   "n_events_total": int(len(d)), "periods": {}, "b3_hyper": b3_fits.get(sel["B3"][0], []),
+                   "b4_fits": b4_store}
+        rows = []
+        for pname in ("validation", "test", "extension"):
+            mk = common & (per == pname)
+            if mk.sum() == 0:
+                continue
+            res = {}
+            for m in P.columns:
+                s = M.summarize_binary(d.y[mk], P[m][mk])
+                s["reliability_table"] = M.reliability_table(d.y[mk], P[m][mk])
+                res[m] = s
+                rows.append({"target": target, "period": pname, "model": m,
+                             **{k: v for k, v in s.items() if k != "reliability_table"}})
+            summary["periods"][pname] = res
+        # hypotheses (EPS beats only)
+        if target == "eps_beat":
+            mk = common & (per == "test")
+            wk = weeks(d.anndats[mk])
+            ll = {m: M.log_loss(d.y[mk], P[m][mk]) for m in P.columns}
+            h1 = M.block_bootstrap(ll["B3"] - ll["B1"], wk, seed=1)
+            h2 = M.block_bootstrap(ll["B4"] - ll["B3"], wk, seed=2)
+            holm = M.holm({"H1": h1["p_ge_0"], "H2": h2["p_ge_0"]})
+            cs = M.calibration_slope(d.y[mk], P["B4"][mk])
+            e = M.ece(d.y[mk], P["B4"][mk])
+            summary["hypotheses"] = {
+                "H1": {"claim": "test log loss B3 < B1 (EPS beats)", **h1, **holm["H1"],
+                       "supported": bool(holm["H1"]["reject"] and h1["upper_95"] < 0)},
+                "H2": {"claim": "test log loss B4 < B3 (EPS beats)", **h2, **holm["H2"],
+                       "supported": bool(holm["H2"]["reject"] and h2["upper_95"] < 0)},
+                "H3": {"claim": "B4 calibrated on test: slope CI contains 1 and ECE <= 0.02", **cs, "ece": e,
+                       "supported": bool(cs["slope_lo"] <= 1 <= cs["slope_hi"] and e <= 0.02)},
+            }
+        # by-year test log loss (for the dashboard)
+        by_year = []
+        for Y in sorted(set(d.anndats.dt.year[common])):
+            mk = common & (d.anndats.dt.year.to_numpy() == Y)
+            by_year.append({"year": int(Y), "n": int(mk.sum()), "base_rate": float(d.y[mk].mean()),
+                            **{m: float(M.log_loss(d.y[mk], P[m][mk]).mean()) for m in P.columns}})
+        summary["by_year"] = by_year
+        out_all[target] = summary
+        write_json(RES / "beat" / f"{target}.json", "beat_summary", summary, experiment_id=f"EXP-A-{target}",
+                   config={"targets": target, "half_lives": hls, "b5_C": [0.01, 0.1, 1, 10], "val_years": VAL_YEARS,
+                           "test_years": TEST_YEARS}, provenance=PROV_IBES)
+        write_csv(RES / "beat" / f"{target}_metrics.csv", "beat_metrics", rows, experiment_id=f"EXP-A-{target}",
+                  provenance=PROV_IBES)
+        keep = d[["ticker", "pends", "anndats", "sp500", "y"]].copy()
+        for m in P.columns:
+            keep[m] = P[m].to_numpy()
+        keep["period"] = per
+        keep.to_parquet(PRIV / f"beat_{target}.parquet", index=False)
+        log(f"{target}: done in {time.time() - t0:.0f}s; test log loss "
+            + ", ".join(f"{m} {summary['periods'].get('test', {}).get(m, {}).get('log_loss', float('nan')):.4f}" for m in P.columns))
+    return out_all
+
+
+# ======================================================================================== B/C. surprises
+def section_surprise(ev: pd.DataFrame, targets: list[str] | None = None) -> dict:
+    out = {}
+    for key in (targets or list(SM.SURPRISE_TARGETS)):
+        t0 = time.time()
+        d, info = SM.surprise_sample(ev, key)
+        mem = d.sp500.to_numpy()
+        per = period_of(d.anndats)
+        s1fits, s2fits = {}, {}
+        preds = {"S0": SM.predict_s0(d, PRED_YEARS, mem), "S1": SM.predict_s1(d, PRED_YEARS, mem, fits=s1fits)}
+        log(f"{key}: S2 Gibbs + grid ...")
+        preds["S2"] = SM.predict_s2(d, PRED_YEARS, mem, seed=11, fits=s2fits, return_draws=True)
+        qf = preds["S2"].pop("qf")
+        common = mem & d.keep.to_numpy() & np.all([np.isfinite(preds[m]["crps"]) for m in preds], axis=0)
+        summary = {"target": key, "trim": info, "periods": {}, "s1_fits": s1fits, "s2_fits": s2fits}
+        rows = []
+        y = d.y.to_numpy()
+        for pname in ("validation", "test", "extension"):
+            mk = common & (per == pname)
+            if mk.sum() == 0:
+                continue
+            res = {}
+            for m, p in preds.items():
+                s = M.summarize_continuous(y[mk], p["crps"][mk], p["logscore"][mk], p["pit"][mk], p["q10"][mk],
+                                           p["q90"][mk], p["q025"][mk], p["q975"][mk])
+                s["pit_hist"] = np.histogram(p["pit"][mk], bins=10, range=(0, 1))[0].tolist()
+                s["mean_pred_mean"] = float(np.mean(p["mean"][mk]))
+                res[m] = s
+                rows.append({"target": key, "period": pname, "model": m, **{k: v for k, v in s.items() if k != "pit_hist"}})
+            summary["periods"][pname] = res
+        mk = common & (per == "test")
+        wk = weeks(d.anndats[mk])
+        if key == "rev":
+            h4 = M.block_bootstrap(preds["S2"]["crps"][mk] - preds["S1"]["crps"][mk], wk, seed=4)
+            summary["hypotheses"] = {"H4": {"claim": "test CRPS S2 < S1 (revenue surprise)", **h4,
+                                            "supported": bool(h4["upper_95"] < 0)}}
+            # C: accuracy against consensus (all test member events with levels, trimmed sample)
+            act = d.sal_actual.to_numpy()
+            cons = d.sal_meanest.to_numpy()
+            fc = cons * (1 + preds["S2"]["median"])
+            ape_m = np.abs(act - fc) / np.abs(act)
+            ape_c = np.abs(act - cons) / np.abs(act)
+            ok = mk & np.isfinite(ape_m) & np.isfinite(ape_c) & (np.abs(act) > 0)
+            h5 = M.block_bootstrap(ape_m[ok] - ape_c[ok], weeks(d.anndats[ok]), seed=5)
+            summary["hypotheses"]["H5"] = {"claim": "test MAPE of S2-adjusted revenue forecast < consensus MAPE",
+                                           "mape_model": float(ape_m[ok].mean()), "mape_consensus": float(ape_c[ok].mean()),
+                                           "medape_model": float(np.median(ape_m[ok])), "medape_consensus": float(np.median(ape_c[ok])),
+                                           **h5, "supported": bool(h5["upper_95"] < 0)}
+        summary["test_crps_diff_S2_minus_S1"] = M.block_bootstrap(preds["S2"]["crps"][mk] - preds["S1"]["crps"][mk], wk, seed=6)
+        out[key] = summary
+        write_json(RES / "surprise" / f"{key}.json", "surprise_summary", summary, experiment_id=f"EXP-B-{key}",
+                   config={"trim": info["trim_bound"], "years": PRED_YEARS}, provenance=PROV_IBES)
+        write_csv(RES / "surprise" / f"{key}_metrics.csv", "surprise_metrics", rows, experiment_id=f"EXP-B-{key}",
+                  provenance=PROV_IBES)
+        keepcols = d[["ticker", "pends", "anndats", "sp500", "y", "keep"]].copy()
+        keepcols["period"] = per
+        for m, p in preds.items():
+            for k in ("mean", "median", "crps", "logscore", "pit", "q10", "q90", "p_pos", "sd"):
+                keepcols[f"{m}_{k}"] = p[k]
+        keepcols.to_parquet(PRIV / f"surprise_{key}.parquet", index=False)
+        np.save(PRIV / f"surprise_{key}_qf.npy", qf)
+        log(f"{key}: done in {time.time() - t0:.0f}s; test CRPS " + ", ".join(
+            f"{m} {summary['periods'].get('test', {}).get(m, {}).get('crps', float('nan')):.5f}" for m in preds))
+    return out
+
+
+# ============================================================================================ E. reaction
+def reaction_sample(ev: pd.DataFrame) -> pd.DataFrame:
+    d = ev[ev.sp500 & ev.car_0_1.notna() & ev.eps_meanest.notna() & (ev.eps_numest >= 2)].copy()
+    d = d[(d.anndats >= "2004-01-01") & (d.anndats <= "2025-12-31")]
+    return d.sort_values("anndats").reset_index(drop=True)
+
+
+def section_reaction(ev: pd.DataFrame) -> dict:
+    from bec.reaction.model import NEWS, fit_reaction, reaction_features, unconditional_t
+    d = reaction_sample(ev)
+    X = reaction_features(d)
+    y = d.car_0_1.to_numpy()
+    tr = (d.anndats <= "2018-12-31").to_numpy()
+    te = (d.anndats >= "2019-01-01").to_numpy()
+    log(f"reaction: train {tr.sum()} test {te.sum()}")
+    r0 = unconditional_t(y[tr])
+    r1 = fit_reaction(X[tr], y[tr], kind="normal")
+    r2 = fit_reaction(X[tr], y[tr], kind="t", seed=3)
+    rng = np.random.default_rng(0)
+    yt = y[te]
+    lp = {"R0": r0.logpdf(yt), "R1": r1.logpdf(X[te], yt), "R2": r2.logpdf(X[te], yt)}
+    mean = {"R0": np.full(yt.size, r0.mean()), "R1": r1.predict_mean(X[te]), "R2": r2.predict_mean(X[te])}
+    df0, loc0, sc0 = r0.kwds.get("df", None) or r0.args[0], r0.args[1], r0.args[2]
+    crps = {"R0": M.crps_t(yt, loc0, sc0, df0)}
+    s1, nu1 = r1.residual_scale()
+    crps["R1"] = M.crps_t(yt, mean["R1"], s1, nu1)
+    sims = r2.sample_predictive(X[te], rng, n=400)
+    crps["R2"] = np.array([M.crps_sample(v, s) for v, s in zip(yt, sims)])
+    pit = {"R1": r1.cdf(X[te], yt), "R2": r2.cdf(X[te], yt), "R0": r0.cdf(yt)}
+    wk = weeks(d.anndats[te])
+    h6 = M.block_bootstrap(lp["R2"] - lp["R1"], wk, seed=6)
+    se0 = (yt - mean["R0"]) ** 2
+    se2 = (yt - mean["R2"]) ** 2
+    r2_oos = 1 - se2.sum() / se0.sum()
+    h7 = M.block_bootstrap(se0 - se2, wk, seed=7)
+    # coefficients: train fit and a descriptive refit on the test period
+    r2_test = fit_reaction(X[te], y[te], kind="t", seed=4)
+    def coef_table(model):
+        B = model.draws["beta"]
+        return [{"feature": f, "mean": float(B[:, j].mean()), "lo": float(np.quantile(B[:, j], 0.025)),
+                 "hi": float(np.quantile(B[:, j], 0.975)), "std_effect": float(B[:, j].mean() * model.scale[f])}
+                for j, f in enumerate(X.columns)]
+    summary = {
+        "n_train": int(tr.sum()), "n_test": int(te.sum()),
+        "test": {m: {"log_score": float(np.mean(lp[m])), "crps": float(np.mean(crps[m])), "pit_ks": M.pit_ks(pit[m]),
+                     "pit_hist": np.histogram(pit[m], bins=10, range=(0, 1))[0].tolist()} for m in lp},
+        "r2_nu_median": float(np.median(r2.draws["nu"])), "r1_residual_sd": s1,
+        "oos_r2_R2": float(r2_oos), "oos_r2_R1": float(1 - ((yt - mean["R1"]) ** 2).sum() / se0.sum()),
+        "coefficients_train": coef_table(r2), "coefficients_test_refit": coef_table(r2_test),
+        "hypotheses": {
+            "H6": {"claim": "test log predictive density R2 > R1", **h6, "supported": bool(h6["lower_95"] > 0)},
+            "H7": {"claim": "R2 out-of-sample R^2 > 0", "oos_r2": float(r2_oos), **h7, "supported": bool(h7["lower_95"] > 0)},
+        },
+        "news_means_train": {c: float(r2.transform(X[tr])[:, list(X.columns).index(c)].mean()) for c in NEWS},
+    }
+    # response curve for the dashboard: CAR vs EPS surprise (others at 0 / training means)
+    grid = np.linspace(float(r2.lo["eps_neg"]), float(r2.hi["eps_pos"]), 41)
+    B = r2.draws["beta"]
+    j_pos, j_neg, j_c = list(X.columns).index("eps_pos"), list(X.columns).index("eps_neg"), 0
+    curve = B[:, j_c][:, None] + np.outer(B[:, j_pos], np.maximum(grid, 0)) + np.outer(B[:, j_neg], np.minimum(grid, 0))
+    summary["eps_response_curve"] = {"x": grid.tolist(), "mean": curve.mean(0).tolist(),
+                                     "lo": np.quantile(curve, 0.05, axis=0).tolist(), "hi": np.quantile(curve, 0.95, axis=0).tolist()}
+    write_json(RES / "reaction" / "reaction.json", "reaction_summary", summary, experiment_id="EXP-E-reaction",
+               config={"train": "2004-2018", "test": "2019-2025", "features": list(X.columns)}, provenance=PROV_IBES)
+    write_csv(RES / "reaction" / "coefficients.csv", "reaction_coefficients",
+              [{"period": "train", **r} for r in summary["coefficients_train"]] +
+              [{"period": "test_refit", **r} for r in summary["coefficients_test_refit"]],
+              experiment_id="EXP-E-reaction", provenance=PROV_IBES)
+    import pickle
+    (PRIV / "reaction_r2.pkl").write_bytes(pickle.dumps(r2))
+    log(f"reaction: R2 nu {summary['r2_nu_median']:.1f}; test log score R0 {summary['test']['R0']['log_score']:.4f} "
+        f"R1 {summary['test']['R1']['log_score']:.4f} R2 {summary['test']['R2']['log_score']:.4f}; OOS R2 {r2_oos:.4f}")
+    return summary
+
+
+# ============================================================================================ F. decision
+def section_decision(ev: pd.DataFrame) -> dict:
+    import pickle
+    from bec.inference.montecarlo import nearest_correlation, spearman_to_pearson
+    from bec.reaction.model import NEWS, reaction_features
+    from bec.research import decision as D
+    r2 = pickle.loads((PRIV / "reaction_r2.pkl").read_bytes())
+    d = reaction_sample(ev)
+    te = d[(d.anndats >= "2019-01-01")].copy().reset_index(drop=True)
+    tr = d[(d.anndats <= "2018-12-31")]
+    order = ["eps", "rev", "gm"]
+    qf = {}
+    for key in order:
+        sp = pd.read_parquet(PRIV / f"surprise_{key}.parquet")
+        q = np.load(PRIV / f"surprise_{key}_qf.npy")
+        sp["row"] = np.arange(len(sp))
+        m = te[["ticker", "pends"]].merge(sp[["ticker", "pends", "row"]], on=["ticker", "pends"], how="left")
+        arr = np.full((len(te), q.shape[1]), np.nan)
+        ok = m.row.notna().to_numpy()
+        arr[ok] = q[m.row[ok].astype(int).to_numpy()]
+        qf[key] = arr
+    cols = {"eps": "eps_surp_price", "rev": "rev_surp_pct", "gm": "gm_surp_pp"}
+    caps = {k: SM.SURPRISE_TARGETS[k][2] for k in order}
+    sub = tr[[cols[k] for k in order]].copy()
+    for k in order:
+        sub = sub[sub[cols[k]].abs() <= caps[k]]
+    rho_s = stats.spearmanr(sub.dropna().to_numpy()).statistic
+    corr = nearest_correlation(spearman_to_pearson(np.asarray(rho_s)))
+    np.fill_diagonal(corr, 1.0)
+    base = reaction_features(te)
+    for c in ("eps_pos", "eps_neg", "rev_pos", "rev_neg", "gm", "has_gm"):
+        base[c] = 0.0
+    news_means = json.loads((RES / "reaction" / "reaction.json").read_text())["payload"]["news_means_train"]
+    news_means = {k: v for k, v in news_means.items() if k not in ("eps_pos", "eps_neg", "rev_pos", "rev_neg", "gm", "has_gm")}
+    log(f"decision: simulating {len(te)} events ...")
+    sim = D.simulate_expected_reactions(base, qf, SM.QF_LEVELS, corr, order, r2, np.random.default_rng(8), n=400,
+                                        news_means=news_means)
+    cost = D.event_costs(te)
+    pos = D.positions(sim, cost)
+    ret = te.car_0_1.to_numpy()
+    books, stats_out = {}, {}
+    for k, p in pos.items():
+        books[k] = D.daily_book(te, p, ret, cost, "2019-01-01", "2025-12-31")
+        net = p * ret - np.abs(p) * cost
+        stats_out[k] = D.strategy_stats(books[k], p, net, p * ret)
+    wk = (books["F2"].index.isocalendar().year * 100 + books["F2"].index.isocalendar().week).to_numpy()
+
+    def sharpe(x):
+        sd = x.std(ddof=1)
+        return x.mean() / sd * np.sqrt(252) if sd > 0 else 0.0
+
+    diff = pd.DataFrame({"F2": books["F2"].to_numpy(), "F1": books["F1"].to_numpy(), "w": wk})
+    rng = np.random.default_rng(9)
+    uw = np.unique(wk)
+    idx = {w: np.flatnonzero(wk == w) for w in uw}
+    boots = []
+    for _ in range(2000):
+        pick = rng.choice(uw, size=uw.size, replace=True)
+        ii = np.concatenate([idx[w] for w in pick])
+        boots.append(sharpe(diff.F2.to_numpy()[ii]) - sharpe(diff.F1.to_numpy()[ii]))
+    boots = np.asarray(boots)
+    sd_obs = sharpe(diff.F2.to_numpy()) - sharpe(diff.F1.to_numpy())
+    summary = {"n_events": int(len(te)), "copula_corr": corr.tolist(), "copula_order": order,
+               "strategies": stats_out,
+               "expected_vs_realised": {"corr_exp_ret_car": float(np.corrcoef(sim.exp_ret, ret)[0, 1]),
+                                        "corr_plugin_car": float(np.corrcoef(sim.plugin_ret, ret)[0, 1]),
+                                        "mean_exp_ret": float(sim.exp_ret.mean()), "mean_plugin": float(sim.plugin_ret.mean()),
+                                        "mean_jensen_gap": float((sim.exp_ret - sim.plugin_ret).mean())},
+               "mean_cost": float(cost.mean()),
+               "hypotheses": {
+                   "H8": {"claim": "F2 mean daily net return > 0 (test)", **{k: stats_out["F2"][k] for k in ("mean_daily_net", "nw_t", "p_one_sided")},
+                          "supported": bool(stats_out["F2"]["p_one_sided"] < 0.05)},
+                   "H9": {"claim": "F2 net Sharpe > F1 net Sharpe", "diff": float(sd_obs),
+                          "lo": float(np.quantile(boots, 0.025)), "hi": float(np.quantile(boots, 0.975)),
+                          "lower_95": float(np.quantile(boots, 0.05)), "p_le_0": float(np.mean(boots <= 0)),
+                          "supported": bool(np.quantile(boots, 0.05) > 0)}}}
+    # cumulative net curves (weekly) for the dashboard
+    summary["cumulative"] = {k: {"dates": [str(x.date()) for x in v.resample("W").sum().index],
+                                 "cum": np.cumsum(v.resample("W").sum().to_numpy()).tolist()} for k, v in books.items()}
+    # calibration of the expected-return forecasts: realised CAR by decile of expected return
+    q = pd.qcut(sim.exp_ret.rank(method="first"), 10, labels=False)
+    summary["deciles"] = [{"decile": int(k), "mean_expected": float(sim.exp_ret[q == k].mean()),
+                           "mean_realised": float(ret[q == k].mean()), "n": int((q == k).sum())} for k in range(10)]
+    write_json(RES / "decision" / "decision.json", "decision_summary", summary, experiment_id="EXP-F-decision",
+               config={"kelly_fraction": 0.25, "commission": D.COMMISSION, "draws": 400}, provenance=PROV_IBES)
+    write_csv(RES / "decision" / "strategies.csv", "decision_strategies",
+              [{"strategy": k, **v} for k, v in stats_out.items()], experiment_id="EXP-F-decision", provenance=PROV_IBES)
+    log("decision: " + "; ".join(f"{k} Sharpe {v['sharpe_net']:.2f} t {v['nw_t']:.2f} trades {v['n_trades']}"
+                                 for k, v in stats_out.items()))
+    return summary
+
+
+# ================================================================== D. driver model vs consensus (exploratory)
+def section_drivers(ev: pd.DataFrame) -> dict:
+    """History-only revenue driver forecast vs the consensus-based S2 distribution vs their fusion (test years).
+
+    Driver: log year-over-year revenue growth ~ AR(1), conjugate NIG regression on the last 24 quarters of I/B/E/S
+    revenue actuals announced before the origin, weakly informative default prior (the Compustat population prior
+    was estimated with data through 2026 and would leak). Fusion: precision-weighted combination of the two
+    predictive means treated as independent Gaussian measurements (they are not fully independent - exploratory).
+    """
+    from bec.forecast.drivers import DEFAULT_SPECS, default_prior
+    from bec.inference.regression import NIGRegression
+    spec = next(s for s in DEFAULT_SPECS if s.name == "rev_growth")
+    prior = default_prior(spec, 0.1)
+    s2 = pd.read_parquet(PRIV / "surprise_rev.parquet")
+    d, _ = SM.surprise_sample(ev, "rev")
+    d = d.merge(s2[["ticker", "pends", "S2_mean", "S2_sd", "S2_crps"]], on=["ticker", "pends"], how="left")
+    hist = ev[ev.sal_actual.notna()][["ticker", "pends", "anndats", "sal_actual"]].sort_values("pends")
+    by_t = {t: g for t, g in hist.groupby("ticker")}
+    test = d[d.sp500 & d.keep & (d.anndats >= "2019-01-01") & (d.anndats <= "2025-12-31") & d.S2_crps.notna()]
+    rng = np.random.default_rng(13)
+    rows = []
+    for r in test.itertuples():
+        g = by_t.get(r.ticker)
+        if g is None:
+            continue
+        past = g[g.anndats < r.origin].drop_duplicates("pends", keep="last").set_index("pends").sal_actual
+        past = past[past > 0]
+        base_q = r.pends - pd.offsets.QuarterEnd(4)
+        if len(past) < 16 or base_q not in past.index:
+            continue
+        q = past.index.to_period("Q")
+        s = pd.Series(past.to_numpy(), index=q)
+        s = s[~s.index.duplicated(keep="last")]          # 52/53-week calendars: two period ends in one quarter
+        full = s.reindex(pd.period_range(q.min(), q.max(), freq="Q"))
+        growth = np.log(full / full.shift(4)).dropna()
+        if len(growth) < 10:
+            continue
+        y = growth.to_numpy()[1:][-24:]
+        x1 = growth.to_numpy()[:-1][-24:]
+        X = np.column_stack([np.ones_like(x1), x1])
+        s2_hat = max(float(np.var(y, ddof=1)), 1e-6)
+        post = NIGRegression(prior.m, prior.beta_cov / s2_hat, prior.a, (prior.a - 1) * s2_hat).update(X, y)
+        last_g = growth.to_numpy()[-1]
+        pred = post.predictive(np.array([[1.0, last_g]]))
+        draws = pred.rvs(size=2000, random_state=rng).ravel()
+        rev_draws = float(past.loc[base_q]) * np.exp(np.clip(draws, -2, 2))
+        sd = rev_draws / r.sal_meanest - 1.0
+        md, vd = float(np.median(sd)), float((np.quantile(sd, 0.75) - np.quantile(sd, 0.25)) / 1.349) ** 2
+        mc, vc = float(r.S2_mean), float(r.S2_sd) ** 2
+        vf = 1.0 / (1.0 / max(vd, 1e-10) + 1.0 / max(vc, 1e-10))
+        mf = vf * (md / max(vd, 1e-10) + mc / max(vc, 1e-10))
+        rows.append({"week": r.anndats.isocalendar().year * 100 + r.anndats.isocalendar().week, "y": r.y,
+                     "crps_driver": M.crps_sample(r.y, sd), "crps_consensus_s2": r.S2_crps,
+                     "crps_fusion": float(M.crps_normal(r.y, mf, np.sqrt(vf))),
+                     "ae_driver": abs(r.y - md), "ae_consensus": abs(r.y - 0.0), "ae_s2": abs(r.y - mc), "w_driver": vf / max(vd, 1e-10)})
+    R_ = pd.DataFrame(rows)
+    out = {"n": int(len(R_)), "mean_crps": {k: float(R_[k].mean()) for k in ("crps_driver", "crps_consensus_s2", "crps_fusion")},
+           "mean_abs_error_pct_points": {k: float(R_[k].mean() * 100) for k in ("ae_driver", "ae_consensus", "ae_s2")},
+           "mean_weight_on_driver_in_fusion": float(R_.w_driver.mean()),
+           "fusion_minus_consensus": M.block_bootstrap(R_.crps_fusion - R_.crps_consensus_s2, R_.week, seed=21),
+           "driver_minus_consensus": M.block_bootstrap(R_.crps_driver - R_.crps_consensus_s2, R_.week, seed=22),
+           "note": "exploratory (pre-registration section D); revenue only; trimmed test sample with >= 16 quarters of history"}
+    write_json(RES / "drivers" / "drivers_vs_consensus.json", "drivers_vs_consensus", out, experiment_id="EXP-D-drivers",
+               config={"driver": "rev_growth AR(1) NIG, default prior, 24 quarters", "draws": 2000}, provenance=PROV_IBES)
+    log(f"drivers: n {out['n']}; CRPS driver {out['mean_crps']['crps_driver']:.5f} consensus+S2 "
+        f"{out['mean_crps']['crps_consensus_s2']:.5f} fusion {out['mean_crps']['crps_fusion']:.5f}")
+    return out
+
+
+# ===================================================================================== G. prior sensitivity
+def section_sensitivity(ev: pd.DataFrame) -> dict:
+    out = {}
+    for target in ("eps_beat", "rev_beat"):
+        prev = json.loads((RES / "beat" / f"{target}.json").read_text())["payload"]
+        h = prev["selection"]["B3"]["chosen"]
+        h = None if h == "None" else float(h)
+        d = BM.target_sample(ev, target)
+        mem = d.sp500.to_numpy()
+        per = period_of(d.anndats)
+        counts = BM.company_counts(d, h)
+        res = {}
+        preds = {}
+        for prior in ("eb", "grid", "conc100", "conc2"):
+            fl: list = []
+            preds[prior] = BM.predict_b3(d, h, counts, prior=prior, fits=fl)
+            res[prior] = {"hyper": [f.__dict__ for f in fl if f.year in TEST_YEARS]}
+        # exploratory (not pre-registered): B3 with a one-year half-life, the memory B2 preferred on validation
+        c1 = BM.company_counts(d, 1.0)
+        preds["eb_h1_exploratory"] = BM.predict_b3(d, 1.0, c1, prior="eb")
+        res["eb_h1_exploratory"] = {"hyper": []}
+        b2 = BM.predict_b2(d, c1)
+        preds["company_only_h1_reference"] = b2
+        res["company_only_h1_reference"] = {"hyper": []}
+        common = mem & (per == "test") & np.all([np.isfinite(p) for p in preds.values()], axis=0)
+        wk = weeks(d.anndats[common])
+        base = M.log_loss(d.y[common], preds["eb"][common])
+        for prior, p in preds.items():
+            ll = M.log_loss(d.y[common], p[common])
+            res[prior].update({"test_log_loss": float(ll.mean()), "test_brier": float(M.brier(d.y[common], p[common]).mean()),
+                               "ece": M.ece(d.y[common], p[common]),
+                               "diff_vs_eb": M.block_bootstrap(ll - base, wk, seed=12) if prior != "eb" else None})
+        out[target] = {"half_life": h, "n_test": int(common.sum()), "priors": res}
+        log(f"sensitivity {target}: " + ", ".join(f"{k} {v['test_log_loss']:.4f}" for k, v in res.items()))
+    write_json(RES / "sensitivity" / "prior_sensitivity.json", "prior_sensitivity", out, experiment_id="EXP-G-priors",
+               config={"priors": ["eb", "grid", "conc100", "conc2"]}, provenance=PROV_IBES)
+    return out
+
+
+# ===================================================================================== H. sampler comparison
+def section_samplers(ev: pd.DataFrame) -> dict:
+    from bec.inference import diagnostics as dg
+    from bec.inference import models as mdl
+    from bec.inference.compare_libs import nuts_hierarchical_logistic, nuts_hierarchical_normal, numpyro_available
+    from bec.inference.gibbs import gibbs_hierarchical_normal
+    from bec.inference.hierarchical import normal_grid_posterior
+    from bec.inference.hmc import run_hmc_chains
+    from bec.inference.regression import laplace_logistic
+    y8 = np.array([28.0, 8.0, -3.0, 7.0, -1.0, 1.0, 18.0, 12.0])
+    s8 = np.array([15.0, 10.0, 16.0, 11.0, 9.0, 11.0, 10.0, 18.0])
+    out = {"eight_schools": {}, "beat_logistic": {}}
+    grid = normal_grid_posterior(y8, s8, tau_prior="halfcauchy", tau_scale=5.0, tau_max=150, n_grid=6000)
+    ex = grid.sample(400_000, np.random.default_rng(0))
+    out["eight_schools"]["exact_grid"] = {"mu_mean": float(ex["mu"].mean()), "tau_mean": float(ex["tau"].mean()),
+                                          "tau_median": float(np.median(ex["tau"])), "theta_mean": ex["theta"].mean(0).tolist()}
+
+    def summarize(name, mu_draws, tau_draws, seconds, extra=None):
+        out["eight_schools"][name] = {"mu_mean": float(mu_draws.mean()), "tau_mean": float(tau_draws.mean()),
+                                      "tau_median": float(np.median(tau_draws)), "rhat_tau": dg.rhat(tau_draws),
+                                      "ess_bulk_tau": dg.ess_bulk(tau_draws), "seconds": seconds,
+                                      "ess_per_second_tau": dg.ess_bulk(tau_draws) / max(seconds, 1e-9), **(extra or {})}
+
+    for label, fac in (("hmc_noncentred", mdl.hierarchical_normal_nc), ("hmc_centred", mdl.hierarchical_normal_centered)):
+        f = fac(y8, s8, tau_prior="halfcauchy", tau_scale=5.0)
+        t0 = time.perf_counter()
+        draws, res = run_hmc_chains(f, np.zeros(10), n_chains=4, seed=31, n_draws=2000, n_warmup=1000, target_accept=0.9)
+        sec = time.perf_counter() - t0
+        post = f.unpack(draws)
+        summarize(label, post["mu"], post["tau"], sec, {"divergences": int(sum(r.n_divergent for r in res))})
+    # Gibbs needs the uniform tau prior: compare it against the matching exact grid
+    t0 = time.perf_counter()
+    gibs = [gibbs_hierarchical_normal(y8, s8, n_draws=4000, rng=np.random.default_rng(40 + c), n_warmup=1000) for c in range(4)]
+    sec = time.perf_counter() - t0
+    gu = normal_grid_posterior(y8, s8, tau_prior="uniform", tau_max=150, n_grid=6000).sample(400_000, np.random.default_rng(1))
+    summarize("gibbs_uniform_tau", np.stack([g.draws["mu"] for g in gibs]), np.stack([g.draws["tau"] for g in gibs]), sec,
+              {"exact_tau_mean_uniform_prior": float(gu["tau"].mean()), "exact_mu_mean_uniform_prior": float(gu["mu"].mean())})
+    if numpyro_available():
+        t0 = time.perf_counter()
+        s, info = nuts_hierarchical_normal(y8, s8, n_warmup=1000, n_draws=2000, n_chains=4, seed=0, tau_prior="halfcauchy")
+        sec = time.perf_counter() - t0
+        summarize("numpyro_nuts", s["mu"], s["tau"], sec, {"divergences": info["divergences"], "note": "includes JIT compile"})
+    # B4-style hierarchical logistic on the 2015 training window (EPS beats)
+    d = BM.target_sample(ev, "eps_beat")
+    counts = BM.company_counts(d, None)
+    b3 = BM.predict_b3(d, None, counts)
+    X = BM.feature_matrix(d, "eps_beat", b3)
+    tr = (d.anndats < "2015-01-01").to_numpy() & X.b3_logit.notna().to_numpy() & d.sp500.to_numpy()
+    Ztr, _ = BM._standardize(X[tr], X[tr])
+    gidx, G = BM._sector_codes(d)
+    yv = d.y.to_numpy()[tr]
+    f = mdl.hierarchical_logistic_nc(Ztr.to_numpy(), yv, gidx[tr], G)
+    t0 = time.perf_counter()
+    draws, res = run_hmc_chains(f, np.zeros(f.dim), n_chains=4, seed=5, n_draws=1000, n_warmup=1000, path_length=1.5)
+    sec = time.perf_counter() - t0
+    post = f.unpack(draws.reshape(-1, f.dim))
+    p = Ztr.shape[1]
+    ess = [dg.ess_bulk(draws[:, :, j]) for j in range(p)]
+    out["beat_logistic"]["hmc"] = {"beta_mean": post["beta"].mean(0).tolist(), "beta_sd": post["beta"].std(0).tolist(),
+                                   "tau_mean": float(post["tau"].mean()), "seconds": sec, "min_ess_beta": float(min(ess)),
+                                   "max_rhat": float(max(dg.rhat(draws[:, :, j]) for j in range(f.dim))),
+                                   "divergences": int(sum(r.n_divergent for r in res)), "n": int(tr.sum()),
+                                   "features": list(X.columns)}
+    out["beat_logistic"]["hmc"]["min_ess_mu_logtau"] = float(min(dg.ess_bulk(draws[:, :, p]), dg.ess_bulk(draws[:, :, p + 1])))
+    # post-hoc diagnostic (not pre-registered): the same model, centred - the efficient form when every group
+    # (sector) has thousands of observations
+    fc = mdl.hierarchical_logistic_c(Ztr.to_numpy(), yv, gidx[tr], G)
+    t0 = time.perf_counter()
+    draws_c, res_c = run_hmc_chains(fc, np.zeros(fc.dim), n_chains=4, seed=5, n_draws=1000, n_warmup=1000, path_length=1.5)
+    sec_c = time.perf_counter() - t0
+    post_c = fc.unpack(draws_c.reshape(-1, fc.dim))
+    out["beat_logistic"]["hmc_centred_posthoc"] = {
+        "beta_mean": post_c["beta"].mean(0).tolist(), "beta_sd": post_c["beta"].std(0).tolist(),
+        "tau_mean": float(post_c["tau"].mean()), "seconds": sec_c,
+        "min_ess_beta": float(min(dg.ess_bulk(draws_c[:, :, j]) for j in range(p))),
+        "min_ess_mu_logtau": float(min(dg.ess_bulk(draws_c[:, :, p]), dg.ess_bulk(draws_c[:, :, p + 1]))),
+        "max_rhat": float(max(dg.rhat(draws_c[:, :, j]) for j in range(fc.dim))),
+        "divergences": int(sum(r.n_divergent for r in res_c)),
+        "max_abs_diff_sector_intercepts_vs_noncentred": float(np.max(np.abs(post_c["alpha"].mean(0) - post["alpha"].mean(0))))}
+    lap = laplace_logistic(np.column_stack([np.ones(tr.sum()), Ztr.to_numpy()]), yv, prior_sd=np.r_[2.5, np.ones(p)])
+    out["beat_logistic"]["laplace_no_sector_effects"] = {"beta_mean": lap.mode[1:].tolist(),
+                                                         "beta_sd": np.sqrt(np.diag(lap.cov))[1:].tolist()}
+    if numpyro_available():
+        t0 = time.perf_counter()
+        s, info = nuts_hierarchical_logistic(Ztr.to_numpy(), yv, gidx[tr], G, n_warmup=1000, n_draws=1000, n_chains=4)
+        sec = time.perf_counter() - t0
+        b = s["beta"].reshape(-1, p)
+        out["beat_logistic"]["numpyro_nuts"] = {"beta_mean": b.mean(0).tolist(), "beta_sd": b.std(0).tolist(),
+                                                "tau_mean": float(s["tau"].mean()), "seconds": sec,
+                                                "min_ess_beta": float(min(dg.ess_bulk(s["beta"][:, :, j]) for j in range(p))),
+                                                "divergences": info["divergences"]}
+    write_json(RES / "samplers" / "sampler_comparison.json", "sampler_comparison", out, experiment_id="EXP-H-samplers",
+               config={"eight_schools_prior": "half-Cauchy(5) on tau, flat on mu"}, provenance=["synthetic", "ibes"],
+               result_kind="in_sample")
+    log("samplers: done")
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("section", choices=["beat", "surprise", "drivers", "reaction", "decision", "sensitivity", "samplers", "all"])
+    ap.add_argument("--targets", nargs="*", help="beat: eps_beat rev_beat gm_miss ebitda_beat; surprise: rev eps gm")
+    a = ap.parse_args()
+    ev = load_events()
+    sections = ["beat", "surprise", "reaction", "decision", "sensitivity", "samplers"] if a.section == "all" else [a.section]
+    for s in sections:
+        log(f"== section {s}")
+        fn = globals()[f"section_{s}"]
+        fn(ev, a.targets) if (a.targets and s in ("beat", "surprise")) else fn(ev)
+
+
+if __name__ == "__main__":
+    main()

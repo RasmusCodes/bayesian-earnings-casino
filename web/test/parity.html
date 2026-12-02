@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine parity</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 16px; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: Canvas; color: CanvasText; }
+  table { border-collapse: collapse; font-size: 13px; } td, th { padding: 3px 8px; border-bottom: 1px solid #8884; text-align: left; }
+  .ok { color: #157347; } .bad { color: #b42318; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1 style="font-size:18px">JavaScript engine vs Python</h1>
+<p id="summary">running...</p>
+<table id="t"><thead><tr><th>check</th><th>result</th><th>JS</th><th>Python</th></tr></thead><tbody></tbody></table>
+<script src="../data/templates.js"></script>
+<script src="../engine.js"></script>
+<script src="parity_cases.js"></script>
+<script src="parity_check.js"></script>
+<script>
+  const res = runParity(window.BEC, window.PARITY_CASES, window.BEC_TEMPLATES.payload.companies);
+  const pass = res.filter(r => r.ok).length;
+  window.PARITY_RESULT = { pass, total: res.length };
+  document.getElementById("summary").textContent = `${pass} of ${res.length} checks pass`;
+  const fmt = v => (typeof v === "number" ? v.toPrecision(8) : JSON.stringify(v).slice(0, 60));
+  document.querySelector("#t tbody").innerHTML = res.map(r => `<tr><td>${r.name}</td><td class="${r.ok ? "ok" : "bad"}">${r.ok ? "pass" : "FAIL"}</td><td>${fmt(r.got)}</td><td>${fmt(r.expect)}</td></tr>`).join("");
+</script>
+</body>
+</html>

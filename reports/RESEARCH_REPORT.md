@@ -1,0 +1,214 @@
+# Research report: Bayesian earnings forecasts, reactions and decisions
+
+*Pre-registered in `reports/PREREGISTRATION.md` (git commit `47a3ac9`, 2026-11-28) before any model was fitted to the
+validation (2015-2018) or test (2019-2025) announcements. Everything below is reported whatever its sign.*
+
+## 1. Data and design in one page
+
+* **Sample.** Quarterly announcements by companies in the S&P 500 on the announcement date (CRSP membership,
+  survivorship-free), 2004-2025: 44,005 events, 957 companies. I/B/E/S street EPS, revenue (SAL), gross margin (GRM) and
+  EBITDA (EBI) actuals and monthly consensus snapshots; I/B/E/S company guidance; CRSP daily returns and quotes;
+  Compustat quarterly for priors. 2026 announcements (to August) form an outcome-only extension.
+* **Forecast origin.** The latest consensus snapshot dated at least three days before the announcement. Population
+  parameters are re-estimated at each calendar-year start from earlier events; a company's own record includes every
+  earlier announcement.
+* **Splits.** Train 2004-2014, validation 2015-2018 (all choices), test 2019-2025 (run once with the frozen design).
+* **Scores.** Log loss (primary), Brier with Murphy decomposition, ECE, AUC, calibration slope; CRPS, log score, PIT
+  and interval coverage for distributions. Differences are tested with a block bootstrap over calendar weeks
+  (2,000 resamples); H1/H2 are Holm-adjusted.
+
+Base rates move: S&P 500 companies beat the EPS consensus in 60-74% of announcements before 2018 and 71-83% since
+(77% in 2025). Revenue beats range 44-78% by year, gross-margin misses 39-55%.
+
+## 2. Beat and miss probabilities (section A)
+
+Test period 2019-2025, S&P 500 members, common sample (every model has a forecast):
+
+| Model | EPS beat LL | AUC | ECE | slope | Revenue beat LL | Gross-margin miss LL | EBITDA beat LL |
+|---|---|---|---|---|---|---|---|
+| B0 coin | 0.6931 | 0.500 | 0.251 | - | 0.6931 | 0.6931 | 0.6931 |
+| B1 pooled rate (half-life 1y) | 0.5630 | 0.497 | 0.033 | - | 0.6417 | 0.6921 | 0.6340 |
+| B2 company only (half-life 3y / 1y) | 0.5315 | 0.675 | 0.046 | 0.92 | 0.6090 | 0.6406 | 0.5857 |
+| B3 hierarchical beta-binomial (EB) | 0.5347 | 0.669 | 0.041 | 1.41 | 0.6172 | 0.6571 | 0.5908 |
+| **B4 Bayesian logistic, sector effects, HMC** | **0.5047** | **0.725** | 0.026 | 1.15 | **0.5814** | **0.6331** | **0.5688** |
+| B5 logistic regression (scikit-learn) | 0.5047 | 0.725 | 0.026 | 1.14 | 0.5815 | 0.6332 | 0.5688 |
+
+n = 13,978 (EPS), 13,906 (revenue), 8,811 (gross margin), 13,123 (EBITDA). Validation choices: half-lives B1 1y,
+B2 3y (EPS) / 1y (others), B3 5y (EPS, revenue) / 3y (gross margin, EBITDA); B5 C = 10 (EPS) / 0.1.
+
+* **H1 supported.** B3 - B1 = -0.0283 [-0.0330, -0.0234], Holm p < 0.001.
+* **H2 supported.** B4 - B3 = -0.0299 [-0.0336, -0.0265], Holm p < 0.001.
+* **H3 not supported.** B4's calibration slope 1.151 [1.091, 1.211] excludes 1 (forecasts a little too timid) and
+  ECE 0.026 exceeds 0.02. On the other three targets B4's ECE is 0.011-0.042 and its slope 1.05.
+
+**What drives a beat** (B4, standardised features, fit on 2004-2025 for the 2026 forecasts): the company's own
+propensity (B3 logit, +0.41), the balance of upward over downward analyst revisions in the past month (+0.38), last
+quarter's outcome (+0.18), lower dispersion (-0.12), size (+0.08), quarter guidance above consensus (+0.04 with a
++0.06 presence effect); sector intercepts spread little (tau 0.12 on the logit scale).
+
+**Not anticipated in the pre-registration: the company-only rate beat the hierarchy.** B2 (Beta(1,1) prior on the
+company's own discounted record) beat B3 on every target in both validation and test, and B3's calibration slope of
+1.4-1.5 says it shrinks too much. The prior-sensitivity study (section G) confirms it: weaker pooling helps.
+
+## 3. Surprise distributions and accuracy against consensus (sections B, C)
+
+Test period, trimmed identically for all models (|revenue surprise| <= 50%, |EPS surprise / price| <= 0.1,
+|gross-margin surprise| <= 10 pp; 0.5%, 0.4% and 3.5% of events removed):
+
+| Surprise | Model | CRPS | log score | 80% cover | 95% cover | PIT KS |
+|---|---|---|---|---|---|---|
+| revenue (n 13,855) | S0 normal | 0.03021 | 1.358 | 89.2% | 94.4% | 0.177 |
+| | S1 Student-t | 0.02854 | 1.680 | 78.8% | 94.3% | 0.073 |
+| | **S2 hierarchical t** | **0.02649** | **1.834** | 79.7% | 94.1% | 0.038 |
+| EPS / price (n 13,965) | S0 | 0.00223 | 3.830 | 94.5% | 97.1% | 0.289 |
+| | S1 | 0.00175 | 4.715 | 77.6% | 95.2% | 0.110 |
+| | **S2** | **0.00165** | **4.871** | 77.6% | 92.2% | 0.056 |
+| gross margin, pp (n 8,433) | S0 | 1.122 | -2.195 | 85.0% | 92.6% | 0.096 |
+| | S1 | 1.098 | -2.044 | 76.3% | 93.9% | 0.034 |
+| | **S2** | **1.035** | **-1.925** | 75.4% | 92.5% | 0.035 |
+
+* **H4 supported.** Revenue CRPS S2 - S1 = -0.00205 [-0.00226, -0.00182] (7.2% lower). Also lower for EPS
+  (-0.000103 [-0.000113, -0.000094]) and gross margin (-0.063 [-0.072, -0.053]).
+* **H5 supported.** Consensus x (1 + S2 median surprise): mean absolute percentage error 3.47% vs 3.66% for the
+  consensus mean (difference -0.19 pp [-0.22, -0.15]); median 1.85% vs 2.06%.
+
+Fitted population (2019 refit, revenue): mean company surprise +0.85% with spread 1.0 pp across companies, company
+noise scales spread by a factor of e^0.67 around 2.8%, tails t with 3 degrees of freedom. Consensus is biased low on
+average and the bias is company-specific and persistent enough to be learned.
+
+## 4. Driver models (section D, exploratory)
+
+The driver regressions of the scenario engine use population priors estimated on Compustat (998-1,002 companies per
+driver: e.g. revenue-growth persistence 0.67 +- 0.21, operating leverage 0.32 +- 0.32, tax rate 0.225 +- 0.08).
+
+The exploratory test: for 11,975 test-period announcements with at least 16 quarters of revenue history, a
+history-only revenue driver (log year-over-year growth, AR(1), conjugate NIG on the last 24 quarters announced before
+the origin, weakly informative prior - the Compustat prior would leak because it was estimated with data through 2026)
+against the consensus-based S2 distribution and a precision-weighted fusion of the two:
+
+| Revenue forecast, test 2019-2025 | CRPS (fraction of consensus) | mean absolute error |
+|---|---|---|
+| history-only driver model | 0.0858 | 10.1 pp |
+| consensus (point) | - | 3.87 pp |
+| consensus + S2 surprise distribution | **0.0274** | **3.65 pp** |
+| fusion of the two (independent Gaussian measurements) | 0.0341 | - |
+
+The driver model is three times worse than consensus. Fusing it in *hurts* (+0.0067 [0.0033, 0.0111]): its own
+predictive variance understates its real error, so precision weighting gives it 29% of the weight it does not earn.
+Bayesian forecast combination is only as good as the measurement variances fed into it - those must be estimated from
+out-of-sample errors (and errors of the two sources are correlated), not taken from each model's internal posterior.
+This is why the scenario engine treats consensus or guidance as the anchor and the driver model as the structure
+that explains *why* an outcome lands where it does.
+
+## 5. Market reaction (section E)
+
+Target CAR[0,+1] (stock minus S&P 500, reaction day and next session). Fitted 2004-2018 (29,743 events), evaluated
+on 2019-2025 (13,979) conditional on the realised news:
+
+| Model | log score | CRPS | PIT KS |
+|---|---|---|---|
+| R0 unconditional t | 1.3907 | 0.0336 | 0.035 |
+| R1 normal regression | 1.3715 | 0.0326 | 0.039 |
+| R2 t regression (nu about 5) | **1.4212** | 0.0327 | 0.041 |
+
+* **H6 supported.** R2 - R1 log score +0.050 [0.035, 0.070].
+* **H7 supported.** Out-of-sample R^2 6.3% (bootstrap interval of the squared-error gain excludes zero).
+
+Standardised effects (coefficient x feature sd, train fit; test refit in brackets): EPS beat +0.88% (+0.61%),
+fiscal-year EPS guidance vs consensus +0.75% (+0.71%), EPS miss +0.50% (+0.35%), next-quarter EPS guidance +0.48%
+(+0.33%), next-quarter revenue guidance +0.39% (+0.52%), revenue miss +0.21%, revenue beat +0.16% (+0.28%), gross-margin
+surprise +0.08% (+0.14%), pre-announcement run-up -0.11% (reversal), 3-month revision -0.10%. The intercept is
+-0.40% (-0.28%): meeting expectations exactly is mildly disappointing. Guidance carries about as much as the
+quarter itself, and the coefficients are stable across the two periods.
+
+*Management commentary* (tone of the press release) was pre-registered as exploratory on a semiconductor subsample;
+it was not run in this round.
+
+## 6. Do probabilistic forecasts improve decisions? (section F)
+
+Hold the stock against the S&P 500 from the close before the reaction day to the close of the next session; expected
+returns from the section A/B forecasts pushed through R2 (fitted 2004-2018 only); guidance news set to its training
+mean. Costs 2 x (quoted half-spread + 2 bp), 7.2 bp on average.
+
+| Strategy | trades | net Sharpe | Newey-West t | hit rate |
+|---|---|---|---|---|
+| F0 long every announcer | 13,979 | -0.36 | -0.94 | 49.6% |
+| F1 point forecast | 10,897 | 0.25 | 0.69 | 49.4% |
+| F2 probabilistic, quarter-Kelly | 10,551 | 0.56 | 1.43 | 49.6% |
+
+* **H8 not supported** (p = 0.077). **H9 not supported**: F2 - F1 Sharpe +0.31 [-0.18, 0.77].
+* The diagnosis is clean: the correlation between expected and realised announcement returns is 0.002 (F2) and
+  -0.002 (F1); by decile of expected return, realised returns are flat. The asymmetric reaction makes
+  E[g(s)] exceed g(E[s]) by 6 bp on average (Jensen), but neither tracks what happens.
+
+Reading: knowing that a company will probably beat is worth nothing if everyone knows it. The surprise that moves
+prices is relative to the expectation the market actually holds (often above the published consensus), and our
+forecasts of beats are built from public information that is already in that expectation.
+
+## 7. Prior sensitivity (section G)
+
+Hierarchical beta-binomial on test (log loss; ECE in brackets):
+
+| Hyperprior | EPS beat | Revenue beat |
+|---|---|---|
+| empirical Bayes (default) | 0.5347 (0.041) | 0.6172 (0.037) |
+| full Bayes on a grid, (alpha + beta)^-5/2 | 0.5347 (0.041) | 0.6172 (0.037) |
+| fixed concentration 100 (heavy pooling) | 0.5550 (0.075) | 0.6316 (0.057) |
+| fixed concentration 2 (light pooling) | **0.5309** (0.034) | **0.6150** (0.032) |
+| exploratory: EB with 1-year half-life | 0.5542 (0.062) | 0.6352 (0.050) |
+| reference: company only, 1-year half-life | 0.5384 (0.071) | 0.6090 (0.045) |
+
+With about 900 companies the choice between empirical and full Bayes is immaterial; the pooling *strength* is not.
+Light pooling beats the estimated strength on both targets, consistent with drifting propensities: a stationary
+hierarchy measures the spread of long-run average beat rates, which is narrower than the spread of current ones.
+A natural next model is a dynamic hierarchy (a random walk in each company's log-odds).
+
+## 8. Samplers (section H)
+
+Eight schools with a half-Cauchy(5) prior on tau; exact grid posterior mu 7.81, E[tau] 3.64:
+
+| Sampler | E[mu] | E[tau] | R-hat (tau) | ESS (tau) | ESS / s | divergences |
+|---|---|---|---|---|---|---|
+| our HMC, non-centred | 7.81 | 3.62 | 1.000 | 6,499 | 1,157 | 0 |
+| our HMC, centred | 7.91 | 4.20 | 1.018 | 210 | 7 | 121 |
+| NumPyro NUTS (incl. JIT compile) | 7.92 | 3.64 | 1.000 | 4,641 | 115 | 2 |
+| our Gibbs (uniform tau prior; exact 7.93 / 6.58) | 8.08 | 6.79 | 1.011 | 665 | 749 | - |
+
+The centred sampler cannot enter the funnel's neck: it overstates tau and diverges. On the beat regression
+(2004-2014 window, 21,717 events, 9 features, 12 sector intercepts) our HMC and NumPyro agree on every coefficient to
+three decimals (NumPyro 93 s, min ESS 3,934; ours 215 s, min ESS 1,640, max R-hat 1.006); the Laplace approximation
+without sector effects is close. In the pre-registered walk-forward, B4 was refitted with short runs (2 chains x 400
+draws) and its population intercept parameters showed R-hat up to 1.2; predictions were unaffected (B4 = B5 to four
+decimals) and longer runs converge, so this is reported as a run-length warning, not a model failure.
+
+## 9. Outcome-only extension: 2026 announcements
+
+January-August 2026 announcements by companies in the S&P 500 at the end of 2025 (CRSP membership ends there and is
+carried forward). No model or choice ever saw these quarters. Outcome scores only (no CRSP returns or prices, so no
+EPS-surprise-per-price scores).
+
+| Target (base rate) | n | B1 pooled | B2 company | B3 hierarchical | B4 HMC | AUC (B4) |
+|---|---|---|---|---|---|---|
+| EPS beat (79.1%) | 1,442 | 0.5155 | 0.4801 | 0.4849 | **0.4631** | 0.734 |
+| revenue beat (75.4%) | 1,437 | 0.5729 | 0.5469 | 0.5522 | **0.5272** | 0.722 |
+| gross-margin miss (44.9%) | 777 | 0.6897 | **0.5871** | 0.6245 | 0.5917 | 0.755 |
+| EBITDA beat (69.3%) | 1,366 | 0.6166 | 0.5549 | 0.5573 | **0.5303** | 0.751 |
+
+Revenue-surprise distributions: CRPS S0 0.0279, S1 0.0264, **S2 0.0238**, with S2's 80%/95% intervals covering
+83.6%/96.5% (slightly conservative); gross margin S2 1.067 vs S1 1.168. The ranking of the test period holds. Beat
+rates reached new highs (79% for EPS) and calibration errors widened (B4 ECE 0.045 for EPS beats), the familiar cost
+of a drifting base rate.
+
+## 10. Deviations, failures and what is not done
+
+* **Data fixes after pre-registration** (no effect on 2004-2025): the 2026 extension needed CRSP membership and the
+  CRSP-I/B/E/S link carried forward past 2025-12-31 (both end there); the 2004-2025 panel is byte-for-byte the same
+  sample (44,005 events).
+* **B4 run length**: see section 8.
+* **Not run**: the exploratory management-commentary tone study (section E). Exploratory; no hypothesis depends on it.
+  The driver-vs-consensus comparison (section D) was run after the main sections, unchanged from the plan except that
+  the default prior replaces the Compustat prior to avoid look-ahead.
+* **Known biases**: current (not point-in-time) GICS sectors in B4's sector effects; I/B/E/S announcement times;
+  monthly rather than final consensus. Costs ignore the index hedge.
+* **What would change the conclusions**: a forecast that uses information *not* already public at the origin
+  (channel checks, alternative data) - the decision test shows that public-information beat forecasts are priced.

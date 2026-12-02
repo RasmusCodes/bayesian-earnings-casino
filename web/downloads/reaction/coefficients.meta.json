@@ -1,0 +1,33 @@
+{
+ "schema": "bec.reaction_coefficients",
+ "schema_version": "1.0",
+ "generated_at": "2026-11-28T20:19:13Z",
+ "package_version": "0.1.0",
+ "model_version": "bec-0.1.0",
+ "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+ "experiment_id": "EXP-E-reaction",
+ "config": {},
+ "config_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+ "data_provenance": [
+  {
+   "source": "LSEG I/B/E/S via WRDS (statsum, act, det_guidance, surpsum)",
+   "licence": "licensed; only derived statistics are published",
+   "key": "ibes"
+  },
+  {
+   "source": "CRSP daily stock file v2 and S&P 500 index via WRDS",
+   "licence": "licensed; only derived statistics are published",
+   "key": "crsp"
+  }
+ ],
+ "result_kind": "out_of_sample",
+ "columns": [
+  "period",
+  "feature",
+  "mean",
+  "lo",
+  "hi",
+  "std_effect"
+ ],
+ "rows": 32
+}

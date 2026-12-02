@@ -208,3 +208,44 @@ def hierarchical_logistic_nc(X, y, group, n_groups: int | None = None, beta_sd: 
     logp_grad.unpack = unpack
     logp_grad.dim = p + 2 + G
     return logp_grad
+
+
+def hierarchical_logistic_c(X, y, group, n_groups: int | None = None, beta_sd: float = 1.0, mu_sd: float = 2.5,
+                            tau_scale: float = 1.0):
+    r"""Same model as :func:`hierarchical_logistic_nc`, *centred*: parameters
+    :math:`(\beta_1..\beta_p, \mu, \log\tau, \alpha_1..\alpha_G)` with :math:`\alpha_g \sim N(\mu, \tau^2)`.
+
+    Which parameterisation samples better depends on how informative each group's data are. With few observations
+    per group the centred form has a funnel (tiny tau squeezes the alphas) and the non-centred form is better; with
+    thousands of observations per group (sectors here) the data pin down each alpha_g, and the non-centred form
+    instead has to trade mu against every eta_g - the centred form is then the efficient one.
+    """
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=float)
+    g = np.asarray(group, dtype=int)
+    G = int(n_groups if n_groups is not None else g.max() + 1)
+    p = X.shape[1]
+
+    def logp_grad(z):
+        beta, mu, ltau, a = z[:p], z[p], z[p + 1], z[p + 2:]
+        tau = np.exp(ltau)
+        lin = a[g] + X @ beta
+        resid = y - special.expit(lin)
+        dev = a - mu
+        lp = float(np.sum(y * lin - np.logaddexp(0.0, lin)))
+        lp += (-0.5 * np.sum(beta ** 2) / beta_sd ** 2 - 0.5 * mu ** 2 / mu_sd ** 2
+               - 0.5 * np.sum(dev ** 2) / tau ** 2 - G * ltau - 0.5 * (tau / tau_scale) ** 2 + ltau)
+        per_group = np.bincount(g, weights=resid, minlength=G)
+        g_beta = X.T @ resid - beta / beta_sd ** 2
+        g_a = per_group - dev / tau ** 2
+        g_mu = np.sum(dev) / tau ** 2 - mu / mu_sd ** 2
+        g_ltau = np.sum(dev ** 2) / tau ** 2 - G - tau ** 2 / tau_scale ** 2 + 1.0
+        return float(lp), np.concatenate([g_beta, [g_mu, g_ltau], g_a])
+
+    def unpack(draws):
+        draws = np.asarray(draws)
+        return {"beta": draws[..., :p], "mu": draws[..., p], "tau": np.exp(draws[..., p + 1]), "alpha": draws[..., p + 2:]}
+
+    logp_grad.unpack = unpack
+    logp_grad.dim = p + 2 + G
+    return logp_grad

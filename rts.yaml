@@ -1,0 +1,7 @@
+# RTS quant terminal manifest (optional). See RasmusCodes/quant-terminal sdk/rts_sdk.py.
+name: "Bayesian Earnings Casino"
+category: "equity_research"
+summary: "Probabilistic earnings forecasting and scenario simulation: Bayesian driver models, hierarchical beat and surprise models, market-reaction models and a pre-registered out-of-sample study on 44,005 S&P 500 announcements (2004-2025). Beats are predictable (AUC 0.72) but announcement returns are not (correlation 0.002)."
+companies: ["AAOI", "FTAI", "CAT", "COHR", "NFLX"]
+data_sources: ["SEC EDGAR XBRL companyfacts", "I/B/E/S via WRDS (licensed, derived only)", "CRSP via WRDS (licensed, derived only)", "Compustat via WRDS (licensed, derived only)", "synthetic"]
+outputs: ["results/experiments.json", "results/rts_experiments.json", "results/beat/*.json", "results/surprise/*.json", "results/reaction/reaction.json", "results/decision/decision.json", "results/templates/*.json", "web/index.html"]

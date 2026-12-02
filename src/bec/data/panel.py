@@ -172,13 +172,23 @@ def add_returns(ev: pd.DataFrame, raw_dir: str | Path) -> pd.DataFrame:
     link = _read(raw, "ibes_link")
     link = link[link.score <= 2].sort_values(["ticker", "score"])
     m = ev[["ticker", "pends", "anndats"]].merge(link[["ticker", "permno", "sdate", "edate", "score"]], on="ticker")
-    m = m[(m.anndats >= m.sdate) & (m.anndats <= m.edate)].sort_values("score").drop_duplicates(["ticker", "pends"])
+    # the link table ends with the CRSP data (2025-12-31): a link still alive then stays open for later announcements
+    link_end = link.edate.max()
+    m = m[(m.anndats >= m.sdate) & ((m.anndats <= m.edate) | (m.edate >= link_end))]
+    m = m.sort_values("score").drop_duplicates(["ticker", "pends"])
     ev = ev.merge(m[["ticker", "pends", "permno"]], on=["ticker", "pends"], how="left")
 
     mem = _read(raw, "sp500_members")
     mm = ev[["ticker", "pends", "permno", "anndats"]].dropna(subset=["permno"]).merge(mem, on="permno")
     mm = mm[(mm.anndats >= mm.mbrstartdt) & (mm.anndats <= mm.mbrenddt)].drop_duplicates(["ticker", "pends"])
     ev["sp500"] = ev.set_index(["ticker", "pends"]).index.isin(mm.set_index(["ticker", "pends"]).index)
+    # CRSP membership ends with the data (2025-12-31): for later announcements (outcome-only extension) carry the
+    # last known membership forward and flag it, so nothing PIT-dependent silently uses it
+    last_day = mem.mbrenddt.max()
+    still = set(mem.loc[mem.mbrenddt >= last_day, "permno"])
+    carried = (ev.anndats > last_day) & ev.permno.isin(still)
+    ev["sp500_carried"] = carried
+    ev["sp500"] = ev["sp500"] | carried
 
     idx = _read(raw, "sp500_index").sort_values("caldt")
     dates = idx.caldt.to_numpy(dtype="datetime64[D]")

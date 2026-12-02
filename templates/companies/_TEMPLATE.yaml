@@ -1,0 +1,15 @@
+# Copy to <TICKER>.yaml for any other company. Only ticker, name and cik are required.
+ticker: XYZ
+name: Example Corp.
+cik: 0            # SEC CIK (https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany)
+sector: ""
+fiscal_year_end: December
+history_start: "2015-01-01"
+# mask_growth_before: "2020-01-01"   # drop YoY growth observations distorted by an acquisition
+description: ""
+notes: []
+# Expectations you are allowed to use: company guidance, your own numbers, or consensus from your own licensed
+# source. Never commit licensed consensus to a public repository.
+expectations:
+  # - {period: "2026Q4", measure: revenue, value: 1000, unit: "USD m", kind: consensus, source: "your source"}
+valuation: {discount_rate: 0.10, terminal_growth: 0.03, fcf_conversion: null}

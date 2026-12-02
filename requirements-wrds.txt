@@ -1,0 +1,3 @@
+# Optional: only needed to pull the licensed research data with your own WRDS account
+SQLAlchemy==2.1.9
+psycopg2-binary==2.9.13

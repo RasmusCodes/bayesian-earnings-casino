@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy import special
 
-__all__ = ["GibbsResult", "gibbs_normal", "gibbs_hierarchical_normal", "gibbs_t_regression"]
+__all__ = ["GibbsResult", "gibbs_normal", "gibbs_hierarchical_normal", "gibbs_t_regression", "gibbs_hierarchical_t"]
 
 
 @dataclass
@@ -162,3 +162,79 @@ def gibbs_t_regression(X, y, n_draws: int, rng: np.random.Generator, n_warmup: i
     return GibbsResult({"beta": b_out[n_warmup:], "sigma2": s_out[n_warmup:], "nu": nu_out[n_warmup:]},
                        {"beta": b_out[:n_warmup], "sigma2": s_out[:n_warmup], "nu": nu_out[:n_warmup]},
                        {"lambda_mean": lam_mean / max(n_draws, 1)})
+
+
+# ------------------------------------------------------------------------------------ hierarchical Student-t
+def gibbs_hierarchical_t(y, group, n_groups: int, n_draws: int, rng: np.random.Generator, n_warmup: int = 500,
+                         nu_grid: np.ndarray = NU_GRID, thin: int = 1) -> GibbsResult:
+    r"""Group locations *and* scales shrunk toward a population, with Student-t noise (Metropolis-within-Gibbs).
+
+    .. math::
+        y_{ij} \sim t_\nu(\mu_i, \sigma_i^2),\quad \mu_i \sim N(\mu_0, \tau^2),\quad
+        \log\sigma_i \sim N(m, \omega^2),\quad p(\mu_0, m) \propto 1,\ p(\tau) \propto 1,\ p(\omega) \propto 1.
+
+    With latent precisions :math:`\lambda_{ij}` (scale mixture) every block is standard except :math:`\sigma_i`:
+
+    * :math:`\lambda_{ij} \sim \mathrm{Gamma}\big(\tfrac{\nu+1}2, \tfrac{\nu + (y_{ij}-\mu_i)^2/\sigma_i^2}{2}\big)`;
+    * :math:`\mu_i \sim N` with precision :math:`1/\tau^2 + \sum_j\lambda_{ij}/\sigma_i^2`;
+    * :math:`u_i = \log\sigma_i` has log density
+      :math:`-\frac{(u-m)^2}{2\omega^2} - n_i u - \frac{Q_i}{2}e^{-2u}`, :math:`Q_i=\sum_j\lambda_{ij}(y_{ij}-\mu_i)^2`
+      - log-concave but not a standard family, so it gets a random-walk Metropolis step (all groups at once,
+      proposal sd scaled by the curvature :math:`\approx 2n_i + 1/\omega^2`);
+    * :math:`\mu_0, \tau, m, \omega` are conjugate given the group parameters; :math:`\nu` is sampled on a grid.
+    """
+    y = np.asarray(y, dtype=float)
+    g = np.asarray(group, dtype=int)
+    G = int(n_groups)
+    n_i = np.bincount(g, minlength=G).astype(float)
+    has = n_i > 0
+    # robust initial values
+    df0 = np.full(G, np.nan)
+    for i in np.flatnonzero(has):
+        df0[i] = np.median(y[g == i])
+    pooled_med = float(np.median(y))
+    mu = np.where(has, df0, pooled_med)
+    mad = 1.4826 * float(np.median(np.abs(y - pooled_med))) + 1e-9
+    u = np.full(G, np.log(mad))
+    mu0, tau, m, omega, nu = pooled_med, max(float(np.std(mu[has])), 1e-6), float(np.log(mad)), 0.5, 4.0
+    lam = np.ones(y.size)
+    total = n_warmup + n_draws * thin
+    keep = {k: [] for k in ("mu0", "tau", "m", "omega", "nu", "mu", "log_sigma")}
+    acc = 0.0
+    for it in range(total):
+        s2 = np.exp(2 * u)
+        r = y - mu[g]
+        lam = rng.gamma((nu + 1.0) / 2.0, 1.0 / ((nu + r * r / s2[g]) / 2.0))
+        # mu_i
+        sl = np.bincount(g, weights=lam, minlength=G)
+        sly = np.bincount(g, weights=lam * y, minlength=G)
+        prec = 1.0 / tau ** 2 + sl / s2
+        mu = rng.normal((mu0 / tau ** 2 + sly / s2) / prec, np.sqrt(1.0 / prec))
+        # log sigma_i: vectorised random-walk Metropolis
+        r = y - mu[g]
+        Q = np.bincount(g, weights=lam * r * r, minlength=G)
+
+        def logt(uu):
+            return -0.5 * (uu - m) ** 2 / omega ** 2 - n_i * uu - 0.5 * Q * np.exp(-2 * uu)
+
+        step = 1.7 / np.sqrt(2.0 * n_i + 1.0 / omega ** 2)
+        prop = u + step * rng.standard_normal(G)
+        a = np.log(rng.uniform(size=G)) < (logt(prop) - logt(u))
+        u = np.where(a, prop, u)
+        acc += a.mean()
+        # population hyperparameters (flat priors; uniform on tau and omega)
+        mu0 = rng.normal(mu.mean(), tau / np.sqrt(G))
+        tau = np.sqrt(_inv_gamma(rng, (G - 1) / 2.0, max(np.sum((mu - mu0) ** 2), 1e-300) / 2.0))
+        m = rng.normal(u.mean(), omega / np.sqrt(G))
+        omega = np.sqrt(_inv_gamma(rng, (G - 1) / 2.0, max(np.sum((u - m) ** 2), 1e-300) / 2.0))
+        # nu on a grid
+        h = nu_grid / 2.0
+        ll = y.size * (h * np.log(h) - special.gammaln(h)) + (h - 1.0) * np.log(lam).sum() - h * lam.sum() - nu_grid / 10.0
+        w = np.exp(ll - ll.max())
+        nu = float(rng.choice(nu_grid, p=w / w.sum()))
+        if it >= n_warmup and (it - n_warmup) % thin == 0:
+            for k, v in (("mu0", mu0), ("tau", tau), ("m", m), ("omega", omega), ("nu", nu)):
+                keep[k].append(v)
+            keep["mu"].append(mu.copy())
+            keep["log_sigma"].append(u.copy())
+    return GibbsResult({k: np.asarray(v) for k, v in keep.items()}, {}, {"sigma_accept": acc / total})

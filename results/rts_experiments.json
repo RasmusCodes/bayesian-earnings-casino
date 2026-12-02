@@ -1,0 +1,146 @@
+[
+ {
+  "name": "H1: test log loss B3 < B1 (EPS beats)",
+  "metrics": {
+   "estimate": -0.028279720649310593,
+   "ci_low": -0.03296064647902578,
+   "ci_high": -0.023441768908746365
+  },
+  "logged": "2026-12-02T09:10:32",
+  "oos": true,
+  "costs": "not applicable",
+  "result_kind": "out_of_sample_forecast",
+  "period": "2019-2025 test (pre-registered, validation 2015-2018)",
+  "hypothesis": "H1",
+  "verdict": "supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+ },
+ {
+  "name": "H2: test log loss B4 < B3 (EPS beats)",
+  "metrics": {
+   "estimate": -0.029944319900707145,
+   "ci_low": -0.033623100964931645,
+   "ci_high": -0.02646416921281607
+  },
+  "logged": "2026-12-02T09:10:32",
+  "oos": true,
+  "costs": "not applicable",
+  "result_kind": "out_of_sample_forecast",
+  "period": "2019-2025 test (pre-registered, validation 2015-2018)",
+  "hypothesis": "H2",
+  "verdict": "supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+ },
+ {
+  "name": "H3: B4 calibrated on test: slope CI contains 1 and ECE <= 0.02",
+  "metrics": {
+   "estimate": 1.1510492410945627,
+   "ci_low": 1.0911311597289537,
+   "ci_high": 1.2109673224601718
+  },
+  "logged": "2026-12-02T09:10:32",
+  "oos": true,
+  "costs": "not applicable",
+  "result_kind": "out_of_sample_forecast",
+  "period": "2019-2025 test (pre-registered, validation 2015-2018)",
+  "hypothesis": "H3",
+  "verdict": "not supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+ },
+ {
+  "name": "H4: test CRPS S2 < S1 (revenue surprise)",
+  "metrics": {
+   "estimate": -0.002049514208795848,
+   "ci_low": -0.002259075162070273,
+   "ci_high": -0.0018231468735793819
+  },
+  "logged": "2026-12-02T09:10:32",
+  "oos": true,
+  "costs": "not applicable",
+  "result_kind": "out_of_sample_forecast",
+  "period": "2019-2025 test (pre-registered, validation 2015-2018)",
+  "hypothesis": "H4",
+  "verdict": "supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+ },
+ {
+  "name": "H5: test MAPE of S2-adjusted revenue forecast < consensus MAPE",
+  "metrics": {
+   "estimate": -0.0018694128584897292,
+   "ci_low": -0.002212616438407963,
+   "ci_high": -0.0015283266015738684
+  },
+  "logged": "2026-12-02T09:10:32",
+  "oos": true,
+  "costs": "not applicable",
+  "result_kind": "out_of_sample_forecast",
+  "period": "2019-2025 test (pre-registered, validation 2015-2018)",
+  "hypothesis": "H5",
+  "verdict": "supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+ },
+ {
+  "name": "H6: test log predictive density R2 > R1",
+  "metrics": {
+   "estimate": 0.04966569184894481,
+   "ci_low": 0.0347475817310104,
+   "ci_high": 0.06971515380307376
+  },
+  "logged": "2026-12-02T09:10:32",
+  "oos": true,
+  "costs": "not applicable",
+  "result_kind": "out_of_sample_forecast",
+  "period": "2019-2025 test (pre-registered, validation 2015-2018)",
+  "hypothesis": "H6",
+  "verdict": "supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+ },
+ {
+  "name": "H7: R2 out-of-sample R^2 > 0",
+  "metrics": {
+   "estimate": 0.06292577980938685,
+   "ci_low": 0.00019766692744238067,
+   "ci_high": 0.00030227541396777007
+  },
+  "logged": "2026-12-02T09:10:32",
+  "oos": true,
+  "costs": "not applicable",
+  "result_kind": "out_of_sample_forecast",
+  "period": "2019-2025 test (pre-registered, validation 2015-2018)",
+  "hypothesis": "H7",
+  "verdict": "supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+ },
+ {
+  "name": "H8: F2 mean daily net return > 0 (test)",
+  "metrics": {
+   "estimate": 0.0003255736769316431,
+   "ci_low": null,
+   "ci_high": null
+  },
+  "logged": "2026-12-02T09:10:32",
+  "oos": true,
+  "costs": "stated",
+  "result_kind": "historical_backtest",
+  "period": "2019-2025 test (pre-registered, validation 2015-2018)",
+  "hypothesis": "H8",
+  "verdict": "not supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+ },
+ {
+  "name": "H9: F2 net Sharpe > F1 net Sharpe",
+  "metrics": {
+   "estimate": 0.30806823486324675,
+   "ci_low": -0.1833575603024914,
+   "ci_high": 0.7718614349425547
+  },
+  "logged": "2026-12-02T09:10:32",
+  "oos": true,
+  "costs": "stated",
+  "result_kind": "historical_backtest",
+  "period": "2019-2025 test (pre-registered, validation 2015-2018)",
+  "hypothesis": "H9",
+  "verdict": "not supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+ }
+]

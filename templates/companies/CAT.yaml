@@ -1,0 +1,13 @@
+ticker: CAT
+name: Caterpillar Inc.
+cik: 18230
+sector: Industrials
+fiscal_year_end: December
+history_start: "2010-01-01"
+description: >
+  Construction Industries, Resource Industries, Energy & Transportation and Financial Products. Revenue is
+  cyclical and price/volume driven; reported revenue includes Financial Products revenues.
+notes:
+  - "Caterpillar gives qualitative annual outlooks rather than quarterly numbers: the default expectation is a naive seasonal benchmark."
+expectations: []
+valuation: {discount_rate: 0.085, terminal_growth: 0.025, fcf_conversion: null}

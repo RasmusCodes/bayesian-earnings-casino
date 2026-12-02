@@ -70,39 +70,75 @@ DEFAULT_SPECS: tuple[DriverSpec, ...] = (
 
 @dataclass(frozen=True)
 class DriverPrior:
+    """Prior for one driver regression, in *absolute* coefficient units.
+
+    The conjugate NIG prior writes beta | sigma^2 ~ N(m, sigma^2 V). Taken literally, a low-noise series (a capex
+    ratio with sigma 0.01) would get a coefficient prior a hundred times tighter than a noisy one, which is an
+    artefact of the parameterisation, not a belief. So the prior is stored as a covariance for beta itself
+    (``beta_cov``) and converted per company with that company's own noise estimate: V = beta_cov / s2_hat.
+    ``a`` is the inverse-gamma shape (prior worth 2a observations for sigma^2); its scale is set so that the prior
+    mean of sigma^2 equals s2_hat.
+    """
     m: np.ndarray
-    v: np.ndarray        # prior covariance of beta in units of sigma^2 (NIG convention)
-    a: float
-    b: float
+    beta_cov: np.ndarray
+    a: float = 3.0
+    source: str = "default"
 
 
-def default_prior(spec: DriverSpec) -> DriverPrior:
-    """Weakly informative: coefficients ~ N(centre, sigma^2 * 4) with persistence centred on 0.5 for lags,
-    sigma^2 ~ IG(2, scale) with a scale typical of the series (growth 0.1^2, margins 0.03^2, ratios 0.03^2)."""
+def default_prior(spec: DriverSpec, level_scale: float = 1.0) -> DriverPrior:
+    """Weakly informative: lag coefficients ~ N(0.5, 0.5^2), operating leverage ~ N(0.7, 0.5^2), constant
+    ~ N(0, (2 x level_scale)^2) where level_scale is the series' typical magnitude."""
     k = len(spec.regressors)
     m = np.zeros(k)
+    sd = np.full(k, 0.5)
     for i, r in enumerate(spec.regressors):
         if r == "lag1":
             m[i] = 0.5
         elif r == "parent:rev_growth":
             m[i] = 0.7
-    scale = {"log_yoy": 0.1 ** 2, "level": 0.03 ** 2, "ratio": 0.03 ** 2}[spec.kind]
-    if spec.name == "tax_rate":
-        scale = 0.08 ** 2
-    v = np.full(k, 4.0)
-    if "const" in spec.regressors:
-        v[spec.regressors.index("const")] = 25.0
-    # v is relative to sigma^2: a constant with prior sd 5*sigma is effectively flat at these scales
-    return DriverPrior(m, np.diag(v), 2.0, scale)
+        elif r == "const":
+            sd[i] = 2.0 * max(level_scale, 1e-3)
+    return DriverPrior(m, np.diag(sd ** 2), 3.0, "default")
+
+
+def _nig_from_prior(prior: DriverPrior, s2_hat: float) -> NIGRegression:
+    s2 = max(float(s2_hat), 1e-10)
+    V = np.asarray(prior.beta_cov, dtype=float) / s2
+    return NIGRegression(np.asarray(prior.m, dtype=float), V, prior.a, (prior.a - 1.0) * s2)
+
+
+def robust_clip(s: pd.Series, k: float = 4.0) -> tuple[pd.Series, int]:
+    """Clip a driver series at median +- k * 1.4826 * MAD; returns the clipped series and how many points moved.
+    One-off items (a tax benefit, a gain on an investment) would otherwise set the noise level of the whole model."""
+    v = s.dropna()
+    if len(v) < 6:
+        return s, 0
+    med = float(v.median())
+    mad = 1.4826 * float((v - med).abs().median())
+    if mad <= 0:
+        return s, 0
+    lo, hi = med - k * mad, med + k * mad
+    moved = int(((s < lo) | (s > hi)).sum())
+    return s.clip(lo, hi), moved
 
 
 def driver_series(hist: pd.DataFrame, spec: DriverSpec) -> pd.Series:
-    """The transformed series a driver models, aligned with ``hist`` rows (quarterly, sorted by period)."""
+    """The transformed series a driver models, aligned with ``hist`` rows (quarterly, sorted by period).
+    Rows with ``obs_ok == False`` (warm-up quarters kept only as year-over-year bases) give no observation."""
+    s = _driver_series(hist, spec)
+    if "obs_ok" in hist.columns:
+        s = s.where(hist["obs_ok"].astype(bool))
+    return s
+
+
+def _driver_series(hist: pd.DataFrame, spec: DriverSpec) -> pd.Series:
     if spec.kind == "log_yoy":
         x = hist[spec.source].astype(float)
         with np.errstate(divide="ignore", invalid="ignore"):
             out = np.log(x / x.shift(4))
         out[(x <= 0) | (x.shift(4) <= 0)] = np.nan
+        if "growth_ok" in hist.columns:          # e.g. growth across an acquisition date
+            out[~hist["growth_ok"].astype(bool)] = np.nan
         return out
     if spec.kind == "level":
         return hist[spec.source].astype(float)
@@ -137,37 +173,63 @@ class FittedDriver:
     fallback: bool = False         # True when too little history: prior-only predictive around the last value
 
     def coefficient_summary(self) -> dict:
+        """Prior and posterior mean / sd of every coefficient (sd of beta = sqrt(V_jj * E[sigma^2]))."""
         names = list(self.spec.regressors)
-        sd = np.sqrt(np.diag(self.posterior.V) * self.posterior.b / max(self.posterior.a - 1, 1e-9))
-        return {"names": names, "mean": self.posterior.m.tolist(), "sd": sd.tolist(),
-                "sigma": float(np.sqrt(self.posterior.b / max(self.posterior.a - 1, 1e-9))), "n_obs": self.n_obs}
+        post_s2 = self.posterior.b / max(self.posterior.a - 1, 1e-9)
+        sd = np.sqrt(np.diag(self.posterior.V) * post_s2)
+        pn = getattr(self, "prior_nig", None)
+        out = {"names": names, "mean": self.posterior.m.tolist(), "sd": sd.tolist(), "sigma": float(np.sqrt(post_s2)),
+               "n_obs": self.n_obs, "prior_source": self.prior.source, "n_clipped": getattr(self, "n_clipped", 0),
+               "fallback": self.fallback}
+        if pn is not None:
+            prior_s2 = pn.b / max(pn.a - 1, 1e-9)
+            out["prior_mean"] = np.asarray(pn.m).tolist()
+            out["prior_sd"] = np.sqrt(np.diag(pn.V) * prior_s2).tolist()
+            out["prior_sigma"] = float(np.sqrt(prior_s2))
+        return out
 
 
 def fit_driver(hist: pd.DataFrame, spec: DriverSpec, prior: DriverPrior | None = None,
                parent_series: dict[str, pd.Series] | None = None, min_obs: int = 6) -> FittedDriver:
-    prior = prior or default_prior(spec)
     s = driver_series(hist, spec)
     lo, hi = spec.bounds
     s = s.where((s >= lo) & (s <= hi))
+    s, n_clipped = robust_clip(s)
     X = _design(s, spec, parent_series or {})
     df = pd.concat([s.rename("y"), X], axis=1).dropna().tail(spec.window)
-    prior_nig = NIGRegression(np.asarray(prior.m, float), np.asarray(prior.v, float), prior.a, prior.b)
+    level = float(s.dropna().abs().median()) if s.notna().any() else 1.0
+    prior = prior or default_prior(spec, level)
+    # company noise estimate for the prior's scale: residual variance of least squares, or the series variance
+    if len(df) >= len(spec.regressors) + 3:
+        Xd, yd = df[list(spec.regressors)].to_numpy(), df["y"].to_numpy()
+        beta_ls = np.linalg.lstsq(Xd, yd, rcond=None)[0]
+        s2_hat = float(np.sum((yd - Xd @ beta_ls) ** 2) / max(len(yd) - Xd.shape[1], 1))
+    else:
+        s2_hat = float(s.dropna().var()) if s.notna().sum() > 2 else (0.1 * max(level, 1e-3)) ** 2
+    s2_hat = max(s2_hat, 1e-10)
+    prior_nig = _nig_from_prior(prior, s2_hat)
     if len(df) >= min_obs:
         post = prior_nig.update(df[list(spec.regressors)].to_numpy(), df["y"].to_numpy())
         fallback = False
     else:
         # too little data: centre the constant on the recent mean and keep the prior's spread
         recent = s.dropna().tail(4)
-        m = np.zeros(len(spec.regressors))
+        m = np.asarray(prior.m, dtype=float).copy()
         if "const" in spec.regressors and len(recent):
             m[spec.regressors.index("const")] = float(recent.mean())
-        post = NIGRegression(m, np.asarray(prior.v, float), prior.a, prior.b)
+            for i, r in enumerate(spec.regressors):
+                if r != "const":
+                    m[i] = 0.0
+        post = NIGRegression(m, prior_nig.V, prior_nig.a, prior_nig.b)
         fallback = True
     fitted = df[list(spec.regressors)].to_numpy() @ post.m if len(df) else np.array([])
     sig = np.sqrt(post.b / max(post.a - 1, 1e-9))
     resid = pd.Series((df["y"].to_numpy() - fitted) / sig if len(df) else [], index=df.index, dtype=float)
     last = s.dropna().to_numpy()[-8:] if s.notna().any() else np.array([])
-    return FittedDriver(spec, prior, post, int(len(df)), last, resid, fallback)
+    fd = FittedDriver(spec, prior, post, int(len(df)), last, resid, fallback)
+    fd.prior_nig = prior_nig
+    fd.n_clipped = n_clipped
+    return fd
 
 
 @dataclass
@@ -180,14 +242,24 @@ class DriverSet:
     info: dict = field(default_factory=dict)
 
     def simulate(self, n: int, rng: np.random.Generator, horizon: int = 1, overrides: dict | None = None,
-                 z: np.ndarray | None = None, return_paths: bool = False) -> dict[str, np.ndarray]:
+                 z: np.ndarray | None = None, return_paths: bool = False, shift: dict | None = None,
+                 sd_mult: dict | None = None, corr_scale: float = 1.0) -> dict[str, np.ndarray]:
         """Draw n scenarios of the next ``horizon`` quarters. Returns accounting drivers for the LAST simulated
         quarter (arrays of length n) plus each driver's transformed value (``x:<name>``) and the copula
         normals (``z:<name>``). ``overrides`` maps a driver name to a callable ``u -> value`` (quantile function in
         the transformed units) or a (mean, sd) pair, replacing the model's predictive for that driver.
 
         With ``return_paths=True`` every quarter's accounting drivers are returned with a leading horizon axis.
+        ``shift`` adds a constant to a driver (in its modelled units), ``sd_mult`` scales its shock and
+        ``corr_scale`` blends the copula correlation toward independence (0) - the same controls as the web terminal.
         """
+        shift = shift or {}
+        sd_mult = sd_mult or {}
+        corr = self.corr if corr_scale == 1.0 else np.where(np.eye(len(self.names), dtype=bool), 1.0, corr_scale * self.corr)
+        try:
+            chol = np.linalg.cholesky(corr)
+        except np.linalg.LinAlgError:
+            chol = np.linalg.cholesky(nearest_correlation(corr) + 1e-12 * np.eye(len(self.names)))
         from scipy import stats as _st
 
         overrides = overrides or {}
@@ -207,7 +279,7 @@ class DriverSet:
         for h in range(horizon):
             if z is None or h > 0:
                 eps = rng.standard_normal((n, k))
-                zz = eps @ np.linalg.cholesky(self.corr).T
+                zz = eps @ chol.T
             else:
                 zz = z
             cur_x = {}
@@ -229,7 +301,7 @@ class DriverSet:
                         else:
                             cols.append(cur_x[r.split(":", 1)[1]])
                     Xd = np.column_stack(cols)
-                    val = np.einsum("ij,ij->i", Xd, beta) + sig * zz[:, j]
+                    val = np.einsum("ij,ij->i", Xd, beta) + sig * zz[:, j] * sd_mult.get(nm, 1.0) + shift.get(nm, 0.0)
                 lo, hi = d.spec.bounds
                 val = np.clip(val, lo, hi)
                 cur_x[nm] = val
@@ -320,11 +392,11 @@ def population_prior(histories: list[pd.DataFrame], spec: DriverSpec, min_obs: i
                      inflate: float = 1.0) -> DriverPrior:
     """Empirical-Bayes prior for one driver from many companies' histories.
 
-    Fit each company by least squares, then set the prior mean to the cross-sectional median coefficients, the
-    prior covariance to the robust cross-sectional covariance (in sigma^2 units, as NIG requires) and the
-    inverse-gamma prior on sigma^2 by matching the median and spread of companies' residual variances.
+    Fit each company by least squares; the prior mean is the cross-sectional median of the coefficients and the
+    prior covariance their robust cross-sectional covariance (absolute units, see ``DriverPrior``). A company's
+    own noise level sets the variance part when the prior is used.
     """
-    coefs, s2s = [], []
+    coefs = []
     for h in histories:
         h = h.sort_values("period_end").reset_index(drop=True)
         need = [spec.source] + (["revenue"] if spec.kind == "ratio" else [])
@@ -333,6 +405,7 @@ def population_prior(histories: list[pd.DataFrame], spec: DriverSpec, min_obs: i
         s = driver_series(h, spec)
         lo, hi = spec.bounds
         s = s.where((s >= lo) & (s <= hi))
+        s, _ = robust_clip(s)
         parents = {}
         for r in spec.regressors:
             if r.startswith("parent:"):
@@ -343,22 +416,14 @@ def population_prior(histories: list[pd.DataFrame], spec: DriverSpec, min_obs: i
         if len(df) < min_obs:
             continue
         X, y = df[list(spec.regressors)].to_numpy(), df["y"].to_numpy()
-        beta = np.linalg.lstsq(X, y, rcond=None)[0]
-        resid = y - X @ beta
-        coefs.append(beta)
-        s2s.append(float(resid @ resid / max(len(y) - X.shape[1], 1)))
+        coefs.append(np.linalg.lstsq(X, y, rcond=None)[0])
     if len(coefs) < 10:
         return default_prior(spec)
     C = np.asarray(coefs)
-    s2 = np.asarray(s2s)
     m = np.median(C, axis=0)
-    # robust covariance: winsorise at the 5/95 percentiles before computing
+    # robust covariance of the coefficients across companies: winsorise at the 5/95 percentiles first
     lo, hi = np.percentile(C, [5, 95], axis=0)
     Cw = np.clip(C, lo, hi)
     cov = np.cov(Cw.T) if C.shape[1] > 1 else np.atleast_2d(Cw.var(ddof=1))
-    med_s2 = float(np.median(s2))
-    V = inflate * cov / med_s2 + 1e-6 * np.eye(C.shape[1])
-    # IG(a, b) with mean b/(a-1) = median s2 and a moderate shape from the log-spread of s2
-    log_sd = float(np.std(np.log(s2 + 1e-12)))
-    a = float(np.clip(2.0 + 1.0 / max(log_sd, 0.25) ** 2, 2.1, 20.0))
-    return DriverPrior(m, V, a, med_s2 * (a - 1.0))
+    cov = inflate * cov + 1e-8 * np.eye(C.shape[1])
+    return DriverPrior(m, cov, 3.0, f"population ({len(coefs)} companies)")

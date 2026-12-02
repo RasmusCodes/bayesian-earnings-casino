@@ -1,0 +1,17 @@
+ticker: FTAI
+name: FTAI Aviation Ltd.
+cik: 1590364
+sector: Industrials
+fiscal_year_end: December
+history_start: "2023-01-01"
+description: >
+  Aerospace Products (CFM56/V2500 engine modules and maintenance) and aviation leasing. FTAI Aviation is the
+  successor registrant of Fortress Transportation and Infrastructure Investors (CIK 1590364); the infrastructure
+  business was spun off in August 2022 as FTAI Infrastructure (a different CIK).
+notes:
+  - "History starts in 2023: earlier filings mix the spun-off infrastructure business and carry share-count errors."
+  - "No operating-income subtotal is tagged: EBIT = pre-tax income + interest expense; opex then holds every cost between gross profit and EBIT, including lease-asset depreciation."
+  - "Operating cash flow is negative in several quarters because engine and module purchases for Aerospace Products run through working capital."
+  - "Short history (about 15 quarters): the population prior carries much of the weight - compare prior and posterior in the terminal."
+expectations: []
+valuation: {discount_rate: 0.11, terminal_growth: 0.03, fcf_conversion: null}

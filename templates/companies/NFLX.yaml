@@ -1,0 +1,20 @@
+ticker: NFLX
+name: Netflix, Inc.
+cik: 1065280
+sector: Communication Services
+fiscal_year_end: December
+history_start: "2015-01-01"
+description: >
+  Subscription streaming with a growing advertising tier. Revenue = paid memberships x average revenue per
+  membership; content amortisation sits in cost of revenue, so gross margin is the content-efficiency dial.
+notes:
+  - "Q1 2026 net income includes a large one-off; the driver models see it as an outlier in non-operating items."
+  - "Expectations below are company guidance from the Q3 2026 shareholder letter (20 Oct 2026), not analyst consensus."
+expectations:
+  - {period: "2026Q4", measure: revenue, value: 13442, unit: "USD m", kind: guidance,
+     source: "Netflix Q3 2026 shareholder letter, Q4 2026 outlook (20 Oct 2026)"}
+  - {period: "2026Q4", measure: operating_margin, value: 0.26, unit: fraction, kind: guidance,
+     source: "Netflix Q3 2026 shareholder letter, Q4 2026 outlook (20 Oct 2026)"}
+  - {period: "2026Q4", measure: eps_gaap, value: 0.67, unit: "USD", kind: guidance,
+     source: "Netflix Q3 2026 shareholder letter, Q4 2026 outlook (20 Oct 2026)"}
+valuation: {discount_rate: 0.09, terminal_growth: 0.03, fcf_conversion: null}

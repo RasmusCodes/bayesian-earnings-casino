@@ -1,0 +1,62 @@
+{
+ "schema": "bec.drivers_vs_consensus",
+ "schema_version": "1.0",
+ "generated_at": "2026-12-02T14:09:00Z",
+ "package_version": "0.1.0",
+ "model_version": "bec-0.1.0",
+ "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+ "experiment_id": "EXP-D-drivers",
+ "config": {
+  "driver": "rev_growth AR(1) NIG, default prior, 24 quarters",
+  "draws": 2000
+ },
+ "config_sha256": "4fb800de9e3c3a69575423a56cbbe501ef4817814e6ce908c20f4f0cf22e756b",
+ "data_provenance": [
+  {
+   "source": "LSEG I/B/E/S via WRDS (statsum, act, det_guidance, surpsum)",
+   "licence": "licensed; only derived statistics are published",
+   "key": "ibes"
+  },
+  {
+   "source": "CRSP daily stock file v2 and S&P 500 index via WRDS",
+   "licence": "licensed; only derived statistics are published",
+   "key": "crsp"
+  }
+ ],
+ "result_kind": "out_of_sample",
+ "payload": {
+  "n": 11975,
+  "mean_crps": {
+   "crps_driver": 0.08578184540732779,
+   "crps_consensus_s2": 0.027371394575182055,
+   "crps_fusion": 0.03406203935435554
+  },
+  "mean_abs_error_pct_points": {
+   "ae_driver": 10.077341253579215,
+   "ae_consensus": 3.867039095375179,
+   "ae_s2": 3.648164651690211
+  },
+  "mean_weight_on_driver_in_fusion": 0.29352077881325095,
+  "fusion_minus_consensus": {
+   "estimate": 0.006690644779173488,
+   "lo": 0.003291370477199659,
+   "hi": 0.01112818356723788,
+   "upper_95": 0.010305449152786618,
+   "lower_95": 0.0035929676918208613,
+   "p_ge_0": 1.0,
+   "p_le_0": 0.0,
+   "n_blocks": 222
+  },
+  "driver_minus_consensus": {
+   "estimate": 0.05841045083214572,
+   "lo": 0.044943236978410524,
+   "hi": 0.0756182311976828,
+   "upper_95": 0.07310928065905024,
+   "lower_95": 0.04666469530239854,
+   "p_ge_0": 1.0,
+   "p_le_0": 0.0,
+   "n_blocks": 222
+  },
+  "note": "exploratory (pre-registration section D); revenue only; trimmed test sample with >= 16 quarters of history"
+ }
+}

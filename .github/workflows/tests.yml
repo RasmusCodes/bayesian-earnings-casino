@@ -1,0 +1,35 @@
+name: tests
+on:
+  push:
+  pull_request:
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install --no-deps -e .
+      - name: Tests (synthetic and public data only)
+        run: pytest -q
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Syntax check
+        run: for f in web/engine.js web/charts.js web/app.js web/test/parity_check.js; do node --check "$f"; done
+      - name: Engine parity with Python reference values
+        run: node tests/js/parity.mjs
+      - name: Bundled data are valid JSON
+        run: node -e "for (const f of ['web/data/templates.json','web/test/parity_cases.json']) JSON.parse(require('fs').readFileSync(f,'utf8')); console.log('ok')"

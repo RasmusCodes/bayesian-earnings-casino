@@ -1,0 +1,260 @@
+{
+ "schema": "bec.experiment_registry",
+ "schema_version": "1.0",
+ "generated_at": "2026-12-02T14:10:33Z",
+ "package_version": "0.1.0",
+ "model_version": "bec-0.1.0",
+ "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+ "experiment_id": "REGISTRY",
+ "config": {},
+ "config_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+ "data_provenance": [],
+ "result_kind": "in_sample",
+ "payload": [
+  {
+   "experiment_id": "EXP-A-base-rates",
+   "schema": "bec.base_rates_by_year",
+   "file": "results/beat/base_rates_by_year.json",
+   "generated_at": "2026-12-02T14:10:32Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "in_sample",
+   "data_provenance": [
+    "ibes"
+   ]
+  },
+  {
+   "experiment_id": "EXP-A-ebitda_beat",
+   "schema": "bec.beat_summary",
+   "file": "results/beat/ebitda_beat.json",
+   "generated_at": "2026-12-02T07:57:44Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp"
+   ]
+  },
+  {
+   "experiment_id": "EXP-A-eps_beat",
+   "schema": "bec.beat_summary",
+   "file": "results/beat/eps_beat.json",
+   "generated_at": "2026-12-02T07:06:21Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp"
+   ]
+  },
+  {
+   "experiment_id": "EXP-A-gm_miss",
+   "schema": "bec.beat_summary",
+   "file": "results/beat/gm_miss.json",
+   "generated_at": "2026-12-02T07:41:08Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp"
+   ]
+  },
+  {
+   "experiment_id": "EXP-A-rev_beat",
+   "schema": "bec.beat_summary",
+   "file": "results/beat/rev_beat.json",
+   "generated_at": "2026-12-02T07:31:55Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp"
+   ]
+  },
+  {
+   "experiment_id": "EXP-F-decision",
+   "schema": "bec.decision_summary",
+   "file": "results/decision/decision.json",
+   "generated_at": "2026-12-02T08:50:34Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp"
+   ]
+  },
+  {
+   "experiment_id": "EXP-D-drivers",
+   "schema": "bec.drivers_vs_consensus",
+   "file": "results/drivers/drivers_vs_consensus.json",
+   "generated_at": "2026-12-02T14:09:00Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp"
+   ]
+  },
+  {
+   "experiment_id": "PRIORS-compustat",
+   "schema": "bec.driver_priors",
+   "file": "results/priors/driver_priors.json",
+   "generated_at": "2026-12-01T06:16:31Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "in_sample",
+   "data_provenance": [
+    "compustat"
+   ]
+  },
+  {
+   "experiment_id": "EXP-E-reaction",
+   "schema": "bec.reaction_summary",
+   "file": "results/reaction/reaction.json",
+   "generated_at": "2026-11-28T20:19:13Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp"
+   ]
+  },
+  {
+   "experiment_id": "EXP-H-samplers",
+   "schema": "bec.sampler_comparison",
+   "file": "results/samplers/sampler_comparison.json",
+   "generated_at": "2026-12-02T01:46:32Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "in_sample",
+   "data_provenance": [
+    "synthetic",
+    "ibes"
+   ]
+  },
+  {
+   "experiment_id": "EXP-G-priors",
+   "schema": "bec.prior_sensitivity",
+   "file": "results/sensitivity/prior_sensitivity.json",
+   "generated_at": "2026-12-01T14:54:51Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp"
+   ]
+  },
+  {
+   "experiment_id": "EXP-B-eps",
+   "schema": "bec.surprise_summary",
+   "file": "results/surprise/eps.json",
+   "generated_at": "2026-12-02T08:41:57Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp"
+   ]
+  },
+  {
+   "experiment_id": "EXP-B-gm",
+   "schema": "bec.surprise_summary",
+   "file": "results/surprise/gm.json",
+   "generated_at": "2026-12-02T08:50:19Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp"
+   ]
+  },
+  {
+   "experiment_id": "EXP-B-rev",
+   "schema": "bec.surprise_summary",
+   "file": "results/surprise/rev.json",
+   "generated_at": "2026-12-02T08:20:05Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp"
+   ]
+  },
+  {
+   "experiment_id": "TEMPLATE-AAOI",
+   "schema": "bec.template_summary",
+   "file": "results/templates/AAOI.json",
+   "generated_at": "2026-12-01T06:19:27Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "in_sample",
+   "data_provenance": [
+    "sec",
+    "compustat"
+   ]
+  },
+  {
+   "experiment_id": "TEMPLATE-CAT",
+   "schema": "bec.template_summary",
+   "file": "results/templates/CAT.json",
+   "generated_at": "2026-12-01T06:19:34Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "in_sample",
+   "data_provenance": [
+    "sec",
+    "compustat"
+   ]
+  },
+  {
+   "experiment_id": "TEMPLATE-COHR",
+   "schema": "bec.template_summary",
+   "file": "results/templates/COHR.json",
+   "generated_at": "2026-12-01T06:19:49Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "in_sample",
+   "data_provenance": [
+    "sec",
+    "compustat"
+   ]
+  },
+  {
+   "experiment_id": "TEMPLATE-FTAI",
+   "schema": "bec.template_summary",
+   "file": "results/templates/FTAI.json",
+   "generated_at": "2026-12-01T06:20:01Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "in_sample",
+   "data_provenance": [
+    "sec",
+    "compustat"
+   ]
+  },
+  {
+   "experiment_id": "TEMPLATE-NFLX",
+   "schema": "bec.template_summary",
+   "file": "results/templates/NFLX.json",
+   "generated_at": "2026-12-01T06:20:07Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "result_kind": "in_sample",
+   "data_provenance": [
+    "sec",
+    "compustat"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+# Bayesian Earnings Casino
+
+**Distributions of company results, not point estimates.** A probabilistic earnings research platform: Bayesian
+driver models simulate a company's next quarter thousands of times, compare it with expectations, carry it into a
+valuation, and explain which assumption matters. The research half asks, on **44,005 S&P 500 earnings
+announcements (2004-2025)** with I/B/E/S consensus and CRSP returns, whether Bayesian models predict *outcomes*
+better than simple baselines, how prices *react*, and whether any of it improves trading decisions - with every
+hypothesis pre-registered before the validation and test years were touched.
+
+It is also a course: every algorithm - conjugate updating, credible intervals, Monte Carlo, Metropolis-Hastings,
+Gibbs sampling, Hamiltonian Monte Carlo, MCMC diagnostics, hierarchical models, Bayesian regression and model
+comparison, proper scoring rules - is derived step by step in [`docs/tutorial`](docs/tutorial/00_index.md),
+implemented from scratch in NumPy/SciPy, and checked against a production library (SciPy, scikit-learn, ArviZ,
+NumPyro).
+
+**Live terminal:** <https://rasmuscodes.github.io/projects/earnings-casino/> - the engine runs in your browser.
+
+## Findings (pre-registered; test period 2019-2025, out of sample)
+
+| | Hypothesis | Result |
+|---|---|---|
+| H1 | Hierarchical beta-binomial beats the pooled base rate (EPS beats, log loss) | **supported**: 0.5347 vs 0.5630, difference -0.028 [-0.033, -0.023] |
+| H2 | Bayesian logistic regression with features (HMC) beats the hierarchical rate | **supported**: 0.5047 vs 0.5347, -0.030 [-0.034, -0.026]; AUC 0.725 |
+| H3 | That model is calibrated (slope interval contains 1, ECE <= 0.02) | **not supported**: slope 1.15 [1.09, 1.21] - a little too timid; ECE 0.026 |
+| H4 | Hierarchical Student-t beats pooled Student-t for revenue surprises (CRPS) | **supported**: -0.00205 [-0.00226, -0.00182], about 7% lower; 80% intervals cover 79.7% |
+| H5 | Consensus x (1 + predicted surprise) is more accurate than consensus (revenue) | **supported**: MAPE 3.47% vs 3.66%, median APE 1.85% vs 2.06% |
+| H6 | Student-t errors beat normal errors for announcement returns (log score) | **supported**: +0.050 [0.035, 0.070] per event |
+| H7 | Realised news explains announcement returns out of sample | **supported**: R^2 6.3% |
+| H8 | Trading the probabilistic forecast earns a positive net return | **not supported**: net Sharpe 0.56, t 1.43 (p 0.08) |
+| H9 | Probabilistic beats point-forecast trading | **not supported**: Sharpe difference +0.31 [-0.18, 0.77] |
+
+What it means:
+
+* **Outcomes are predictable; reactions to the predictable part are not.** The best beat model ranks quarters well
+  (AUC 0.72) and a company-specific bias correction improves on the consensus itself - but the correlation between
+  the expected and the realised announcement return is **0.002**. The market already prices a company's habit of
+  beating. Long-short announcement trading on the forecasts did not clear costs reliably; no edge is claimed.
+* **Partial pooling helped, but the data wanted less of it.** The hierarchical model beat complete pooling (H1), yet a
+  company's own record with a short memory (1-3 year half-life) did better still, and a weak prior (worth 2 quarters)
+  beat the empirical-Bayes prior (worth about 14). Company beat propensities drift; a stationary hierarchy
+  underestimates how different companies are *now*. The hyperprior itself did not matter (full Bayes = empirical Bayes
+  to four decimals with ~900 companies).
+* **Heavy tails are the default.** Surprises and announcement returns need Student-t errors (fitted degrees of
+  freedom 2-5); normal models are badly calibrated in the tails (PIT distance 0.18 vs 0.04 for revenue).
+* **Bayesian and penalised regression coincide at this sample size.** B4 (HMC, priors) and B5 (scikit-learn L2) give
+  identical log loss to four decimals; Bayes pays off in the small-data pieces - single companies, short histories.
+
+Full write-up: [`reports/RESEARCH_REPORT.md`](reports/RESEARCH_REPORT.md). Pre-registration:
+[`reports/PREREGISTRATION.md`](reports/PREREGISTRATION.md) (committed as `47a3ac9` before any model saw 2015-2025).
+
+## Company templates
+
+AAOI, FTAI, CAT, COHR and NFLX ship as templates built from **SEC XBRL filings only** (public data): quarterly history,
+Bayesian driver posteriors (population priors from ~1,000 companies), 20,000 scenarios of 2026 Q4, probabilities
+against expectations, sensitivity and a scenario-linked valuation. Expectations are **company guidance where it is
+public** (Netflix's Q4 2026 outlook) and otherwise a labelled naive benchmark - **no analyst consensus is shipped or
+fabricated**; type your own in the terminal or import it from CSV. Example: P(Netflix Q4 2026 revenue > $13.442B
+guidance) = 0.52, P(EPS > $0.67 guidance) = 0.69; gross margin explains 53% of its EPS uncertainty. Add any company
+with a 5-line YAML file (`templates/companies/_TEMPLATE.yaml`).
+
+## Quick start
+
+```bash
+python -m venv .venv && .venv/Scripts/activate      # Windows; source .venv/bin/activate elsewhere
+pip install -r requirements.txt && pip install --no-deps -e .
+pytest                                              # 42 tests, synthetic and public data only
+bec synthetic-demo                                  # research models on a panel with known answers
+bec simulate NFLX --expect revenue=13442 eps_gaap=0.67
+bec beta 9.9 4.1 --record 7/10                      # conjugate beat-rate update
+bec serve                                           # local API at http://127.0.0.1:8882/docs
+python -m http.server 8881 --directory web          # the terminal, offline
+```
+
+Rebuilding the research needs your own WRDS account (`pip install -r requirements-wrds.txt`):
+`scripts/pull_wrds.py` -> `build_panel.py` -> `run_research.py all` -> `build_priors.py` -> `build_templates.py` ->
+`export_web.py` -> `make_parity_cases.py`. Everything is seeded and resumable; `docs/DATA.md` documents every rule.
+
+## What is in the repository
+
+| Path | Contents |
+|---|---|
+| `src/bec/inference/` | conjugate models, intervals, Monte Carlo and copulas, Metropolis-Hastings, Gibbs (incl. hierarchical Student-t), HMC, gradients, diagnostics, hierarchical grids, regression, WAIC / PSIS-LOO, NumPyro / ArviZ comparisons |
+| `src/bec/forecast/` | accounting identities, Bayesian driver models, scenario engine, sensitivity, valuation |
+| `src/bec/research/`, `src/bec/reaction/` | beat models B0-B5, surprise models S0-S2, reaction models R0-R2, decision test F0-F2, scoring rules and bootstrap |
+| `src/bec/data/` | WRDS provider (optional), point-in-time panel, SEC XBRL loader, Compustat priors, CSV import, synthetic panels |
+| `src/bec/export/`, `src/bec/api/`, `src/bec/cli.py` | provenance-stamped JSON/CSV, FastAPI service, command line |
+| `web/` | the research terminal (plain JavaScript engine + SVG charts; parity-tested against Python) |
+| `docs/` | tutorial (11 chapters, 10 figures), architecture, data, APIs and output schemas |
+| `reports/` | pre-registration and research report |
+| `results/` | aggregate results with provenance (no vendor rows); `experiments.json` registry; `rts_experiments.json` |
+| `templates/` | company templates (YAML), SEC histories (CSV), CSV import templates |
+
+**Not in the repository:** I/B/E/S, CRSP and Compustat rows (licensed; `data/raw/` is git-ignored), per-event
+predictions (`results/private/`), the SEC cache. Published numbers are aggregates computed from them.
+
+## Integration
+
+`project.json` (package, entry points, schemas, pipelines) and `rts.yaml` + `results/rts_experiments.json` (the
+RTS quant terminal SDK) make the project machine-discoverable; every exported file carries timestamp, package and
+model version, git commit, experiment id, config hash and data provenance ([`docs/API.md`](docs/API.md)). Nothing
+here requires the central platform to run.
+
+## Limitations
+
+* I/B/E/S "street" actuals and consensus can be on different bases for a minority of firms (the trimmed tails of the
+  surprise distributions), and the consensus used is the last *monthly* snapshot at least three days before the
+  announcement, not the final pre-announcement consensus.
+* Announcement times are I/B/E/S's; CAR[-1,+1] (correlation 0.92 with the headline window) guards against timing errors.
+* GICS sectors are current, not point-in-time (grouping only).
+* Templates use GAAP figures from XBRL; companies report non-GAAP EPS that consensus usually follows - enter the
+  matching basis. XBRL quirks per company are documented in each YAML file.
+* The valuation is an illustration of how outcome uncertainty propagates (explicit, editable dials), not a price target.
+* Transaction costs are quoted half-spreads plus 2 bp; the index hedge is assumed costless; no capacity analysis.
+
+MIT licence. Built by RasmusCodes.

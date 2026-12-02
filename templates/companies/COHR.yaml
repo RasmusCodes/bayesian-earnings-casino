@@ -1,0 +1,16 @@
+ticker: COHR
+name: Coherent Corp.
+cik: 820318
+sector: Information Technology
+fiscal_year_end: June
+history_start: "2016-07-01"
+mask_growth_before: "2023-07-01"
+description: >
+  Datacom and telecom optical components and transceivers, materials (SiC, optical materials) and lasers.
+  II-VI acquired Coherent Inc. on 1 July 2022 and took its name.
+notes:
+  - "Year-over-year growth rates for quarters before July 2023 compare post- with pre-acquisition quarters and are masked out of the growth regressions."
+  - "From fiscal 2026 Coherent no longer tags an operating-income subtotal: EBIT = gross profit - R&D - SG&A (restructuring and other operating items not deducted)."
+  - "D&A from the cash-flow tags is depreciation-heavy; amortisation of acquired intangibles is reported separately."
+expectations: []
+valuation: {discount_rate: 0.11, terminal_growth: 0.03, fcf_conversion: null}

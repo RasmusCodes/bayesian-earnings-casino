@@ -186,7 +186,7 @@ def hmc(logp_grad: LogpGrad, x0, n_draws: int, rng: np.random.Generator, n_warmu
             H1 = _hamiltonian(lp1, p1, inv_m)
             dH = H1 - H0
             divergent = (not np.isfinite(dH)) or dH > 1000.0
-            a = 0.0 if divergent else float(min(1.0, np.exp(-dH)))
+            a = 0.0 if divergent else float(np.exp(min(0.0, -dH)))
         else:
             divergent, a = True, 0.0
         accepted = rng.uniform() < a

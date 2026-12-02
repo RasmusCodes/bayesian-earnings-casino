@@ -1,0 +1,140 @@
+/* Bayesian Earnings Casino terminal. Uses the host site's tokens (--surface, --ink, --rule, --accent, --sans, --mono)
+   with fallbacks so it also works standalone. Series colours are the validated reference palette, stepped separately
+   for dark mode. */
+.bec-terminal {
+  --bec-surface: var(--surface, #ffffff);
+  --bec-surface-2: var(--surface-2, #f3f1ea);
+  --bec-ink: var(--ink, #1a1a18);
+  --bec-ink-2: var(--ink-2, #2f2e2a);
+  --bec-muted-ink: var(--muted, #6b6963);
+  --bec-rule: var(--rule, #e6e2d8);
+  --bec-rule-strong: var(--rule-strong, #d3cec1);
+  --bec-accent: var(--accent, #14594b);
+  --bec-accent-soft: var(--accent-soft, #e3efea);
+  --bec-grid-c: #e1e0d9;
+  --bec-axis-c: #c3c2b7;
+  --bec-muted-fill: #b9b7ae;
+  --bec-div-pos: #2a78d6; --bec-div-neg: #e34948; --bec-div-mid: #f0efec;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+  --bec-sans: var(--sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  --bec-mono: var(--mono, ui-monospace, Consolas, monospace);
+  font: 400 14px/1.45 var(--bec-sans);
+  color: var(--bec-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .bec-terminal {
+    --bec-grid-c: #2c2c2a; --bec-axis-c: #383835; --bec-muted-fill: #5c5b56;
+    --bec-div-pos: #3987e5; --bec-div-neg: #e66767; --bec-div-mid: #383835;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767;
+  }
+}
+:root[data-theme="dark"] .bec-terminal {
+  --bec-grid-c: #2c2c2a; --bec-axis-c: #383835; --bec-muted-fill: #5c5b56;
+  --bec-div-pos: #3987e5; --bec-div-neg: #e66767; --bec-div-mid: #383835;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767;
+}
+
+/* break out of the reading column when embedded in a post */
+.prose .bec-terminal, .bec-terminal.bec-wide {
+  width: min(1180px, calc(100vw - 40px));
+  margin-left: calc((100% - min(1180px, calc(100vw - 40px))) / 2);
+  margin-top: 1.6em; margin-bottom: 2.2em;
+}
+.bec-terminal * { box-sizing: border-box; }
+.bec-terminal :is(h2, h3, h4, p, table, ul, ol) { margin: 0; }
+.bec-terminal h3 { font: 650 15px/1.3 var(--bec-sans); color: var(--bec-ink); letter-spacing: -.005em; }
+.bec-terminal p { font: 400 13.5px/1.55 var(--bec-sans); margin: 0 0 8px; }
+.bec-terminal p:last-child { margin-bottom: 0; }
+.bec-terminal button, .bec-terminal select, .bec-terminal input { font: inherit; color: inherit; }
+.bec-terminal a { color: var(--bec-accent); }
+.bec-terminal code { font: 12.5px var(--bec-mono); }
+
+.bec-shell { border: 1px solid var(--bec-rule); border-radius: 14px; background: var(--bec-surface); overflow: hidden; }
+.bec-top { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--bec-rule); background: var(--bec-surface-2); }
+.bec-brand { display: flex; flex-direction: column; margin-right: auto; }
+.bec-brand b { font: 650 15px/1.2 var(--bec-sans); color: var(--bec-ink); }
+.bec-brand span { font-size: 12px; color: var(--bec-muted-ink); }
+.bec-ctl { display: flex; flex-direction: column; gap: 3px; }
+.bec-ctl label, .bec-label { font: 600 11px/1.2 var(--bec-sans); color: var(--bec-muted-ink); text-transform: uppercase; letter-spacing: .05em; }
+.bec-tabs { display: flex; gap: 2px; overflow-x: auto; padding: 6px 10px 0; border-bottom: 1px solid var(--bec-rule); background: var(--bec-surface-2); scrollbar-width: thin; }
+.bec-tabs button { border: 0; background: transparent; padding: 8px 11px 9px; cursor: pointer; font-weight: 560; font-size: 13px; color: var(--bec-muted-ink);
+  border-bottom: 2px solid transparent; white-space: nowrap; }
+.bec-tabs button[aria-selected="true"] { color: var(--bec-ink); border-bottom-color: var(--bec-accent); }
+.bec-tabs button:hover { color: var(--bec-ink); }
+.bec-tabs button:focus-visible, .bec-btn:focus-visible, .bec-terminal select:focus-visible, .bec-terminal input:focus-visible { outline: 2px solid var(--bec-accent); outline-offset: 1px; }
+.bec-panel { padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+
+.bec-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
+.bec-grid--even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.bec-card { border: 1px solid var(--bec-rule); border-radius: 12px; padding: 14px 16px; min-width: 0; background: var(--bec-surface); }
+.bec-card__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+.bec-card__head h3 { margin-right: auto; }
+.bec-note { font-size: 12.5px; color: var(--bec-muted-ink); }
+.bec-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0; font-size: 13px; }
+.bec-row label { display: inline-flex; gap: 6px; align-items: center; }
+.bec-row--dials { gap: 10px 18px; }
+.bec-dial { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+.bec-dial input { width: 84px; }
+.bec-terminal select, .bec-terminal input[type="number"] {
+  border: 1px solid var(--bec-rule-strong); border-radius: 8px; background: var(--bec-surface); padding: 4px 8px; font-size: 13px; min-height: 30px; }
+.bec-terminal input[type="number"] { width: 110px; }
+.bec-terminal input[type="range"] { width: 130px; accent-color: var(--bec-accent); vertical-align: middle; }
+.bec-val { display: inline-block; min-width: 56px; margin-left: 6px; font: 12px var(--bec-mono); color: var(--bec-ink-2); }
+.bec-btn { border: 1px solid var(--bec-accent); background: var(--bec-accent); color: var(--accent-ink, #fff) !important; border-radius: 8px; padding: 5px 12px; cursor: pointer; font-weight: 600; font-size: 13px; }
+.bec-btn--ghost { background: transparent; color: var(--bec-accent) !important; }
+.bec-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font: 600 11.5px/1.7 var(--bec-sans); background: var(--bec-surface-2); color: var(--bec-ink-2); white-space: nowrap; }
+.bec-chip--yes { background: color-mix(in srgb, var(--s3) 22%, transparent); }
+.bec-chip--no { background: color-mix(in srgb, var(--s8) 18%, transparent); }
+.bec-chip--info { background: var(--bec-accent-soft); color: var(--bec-accent); }
+.bec-warn { color: var(--s8); font-weight: 600; }
+.bec-seq { font: 12.5px var(--bec-mono); color: var(--bec-ink-2); word-break: break-all; }
+.bec-pre { font: 12px/1.5 var(--bec-mono); background: var(--bec-surface-2); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 0 0 8px; }
+
+.bec-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.bec-table th { text-align: left; font: 600 11.5px/1.3 var(--bec-sans); color: var(--bec-muted-ink); text-transform: uppercase; letter-spacing: .04em;
+  border-bottom: 1px solid var(--bec-rule-strong); padding: 6px 8px; }
+.bec-table td { border-bottom: 1px solid var(--bec-rule); padding: 6px 8px; vertical-align: middle; }
+.bec-table td.num, .bec-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.bec-table input[type="number"] { width: 120px; }
+.bec-table--controls td { padding: 4px 8px; }
+.bec-card { overflow-x: auto; }
+
+.bec-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.bec-stat { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-left: 3px solid var(--bec-accent); background: var(--bec-surface-2); border-radius: 0 8px 8px 0; }
+.bec-stat b { font: 650 21px/1.15 var(--bec-sans); color: var(--bec-ink); }
+.bec-stat span { font-size: 12.5px; color: var(--bec-ink-2); }
+.bec-stat em { font-style: normal; font-size: 11.5px; color: var(--bec-muted-ink); }
+.bec-steps, .bec-list { padding-left: 20px; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; }
+
+/* charts */
+.bec-chart { position: relative; }
+.bec-plot { position: relative; min-height: 60px; }
+.bec-terminal svg text { font-family: var(--bec-sans); }
+.bec-grid line.bec-grid, .bec-terminal line.bec-grid { stroke: var(--bec-grid-c); stroke-width: 1; }
+.bec-terminal .bec-axis { stroke: var(--bec-axis-c); stroke-width: 1; }
+.bec-terminal .bec-tick { font-size: 11px; fill: var(--bec-muted-ink); }
+.bec-terminal .bec-axlabel { font-size: 11.5px; fill: var(--bec-muted-ink); }
+.bec-terminal .bec-barlabel { font-size: 12px; fill: var(--bec-ink-2); }
+.bec-terminal .bec-celltext { font-size: 10.5px; fill: var(--bec-ink); }
+.bec-terminal .bec-marker { stroke: var(--bec-ink); stroke-width: 1.5; }
+.bec-terminal .bec-markerlabel { font-size: 11px; fill: var(--bec-ink); }
+.bec-terminal .bec-diag { stroke: var(--bec-axis-c); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.bec-terminal .bec-cross { stroke: var(--bec-axis-c); stroke-width: 1; }
+.bec-terminal .bec-whisker { stroke: var(--bec-ink-2); stroke-width: 1.5; }
+.bec-tip { position: absolute; display: none; pointer-events: none; z-index: 5; background: var(--bec-surface); color: var(--bec-ink-2);
+  border: 1px solid var(--bec-rule-strong); border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.12); white-space: nowrap; }
+.bec-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.bec-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--bec-ink-2); margin: 0 0 6px; }
+.bec-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 3px; }
+.bec-lab { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.bec-lab canvas { width: 100%; height: auto; border: 1px solid var(--bec-rule); border-radius: 10px; }
+.bec-tex { overflow-x: auto; margin: 4px 0 10px; font-size: 14px; }
+.bec-loading { color: var(--bec-muted-ink); font-size: 13px; }
+
+@media (max-width: 860px) {
+  .bec-grid, .bec-grid--even, .bec-lab { grid-template-columns: minmax(0, 1fr); }
+  .bec-panel { padding: 10px; }
+  .bec-card { padding: 12px; }
+  .bec-terminal input[type="range"] { width: 100px; }
+}

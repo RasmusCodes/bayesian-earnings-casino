@@ -1,0 +1,15 @@
+ticker: AAOI
+name: Applied Optoelectronics, Inc.
+cik: 1158114
+sector: Information Technology
+fiscal_year_end: December
+history_start: "2016-01-01"
+description: >
+  Optical transceivers for hyperscale data centres (400G/800G/1.6T) plus CATV equipment. Revenue swings with a
+  handful of hyperscaler customers; 2026 capacity build-out pushed capex far above its history.
+notes:
+  - "Capex in Q2-Q3 2026 ($277M, $367M) is several times any earlier quarter: the capex-ratio driver, fitted on history, will under-forecast it unless overridden."
+  - "Loss-making most quarters: tax is applied to positive pre-tax income only."
+  - "No machine-readable Q4 2026 guidance is stored in this repository: enter consensus or guidance in the simulator."
+expectations: []
+valuation: {discount_rate: 0.14, terminal_growth: 0.03, fcf_conversion: null}

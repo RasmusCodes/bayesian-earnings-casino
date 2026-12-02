@@ -1,0 +1,32 @@
+{
+  "name": "bayesian-earnings-casino",
+  "title": "Bayesian Earnings Casino",
+  "version": "0.1.0",
+  "model_version": "bec-0.1.0",
+  "repository": "https://github.com/RasmusCodes/bayesian-earnings-casino",
+  "demo": "https://rasmuscodes.github.io/projects/earnings-casino/",
+  "license": "MIT",
+  "description": "Probabilistic earnings forecasting and scenario simulation: Bayesian inference from scratch (conjugate models, Gibbs, Metropolis-Hastings, HMC, hierarchical models, model comparison), driver-based financial scenarios with correlated assumptions, beat/surprise probability models, market-reaction models and a pre-registered out-of-sample study.",
+  "tags": ["bayesian", "mcmc", "hmc", "hierarchical-models", "monte-carlo", "earnings", "forecasting", "calibration", "scenario-analysis"],
+  "entry_points": {
+    "cli": "bec (python -m bec): simulate, beta, synthetic-demo, serve",
+    "api": "uvicorn bec.api.app:app (FastAPI; see docs/API.md)",
+    "web": "web/index.html (static; data bundled in web/data/*.js)",
+    "python": ["bec.inference", "bec.forecast", "bec.research", "bec.reaction", "bec.data", "bec.export"]
+  },
+  "pipelines": [
+    {"step": "pull", "command": "python scripts/pull_wrds.py", "needs": "WRDS account"},
+    {"step": "panel", "command": "python scripts/build_panel.py", "needs": "pull"},
+    {"step": "research", "command": "python scripts/run_research.py all", "needs": "panel"},
+    {"step": "priors", "command": "python scripts/build_priors.py", "needs": "pull"},
+    {"step": "templates", "command": "python scripts/build_templates.py", "needs": "internet (SEC)"},
+    {"step": "figures", "command": "python scripts/make_figures.py", "needs": "nothing"},
+    {"step": "web", "command": "python scripts/export_web.py && python scripts/make_parity_cases.py", "needs": "research, templates"},
+    {"step": "tests", "command": "pytest && node tests/js/parity.mjs", "needs": "nothing (data-dependent tests skip)"}
+  ],
+  "output_schemas": ["bec.beat_summary", "bec.beat_metrics", "bec.surprise_summary", "bec.surprise_metrics", "bec.reaction_summary", "bec.reaction_coefficients", "bec.decision_summary", "bec.decision_strategies", "bec.prior_sensitivity", "bec.sampler_comparison", "bec.driver_priors", "bec.template_summary", "bec.template_history", "bec.experiment_registry", "bec.base_rates_by_year"],
+  "envelope_fields": ["schema", "schema_version", "generated_at", "package_version", "model_version", "git_commit", "experiment_id", "config", "config_sha256", "data_provenance", "result_kind", "payload"],
+  "preregistration": {"file": "reports/PREREGISTRATION.md", "commit": "47a3ac9"},
+  "documentation": {"readme": "README.md", "tutorial": "docs/tutorial/00_index.md", "report": "reports/RESEARCH_REPORT.md", "api": "docs/API.md", "data": "docs/DATA.md", "architecture": "docs/ARCHITECTURE.md"},
+  "data_policy": "Licensed vendor rows (I/B/E/S, CRSP, Compustat) are never committed or published; exports contain aggregates only. SEC data are public domain."
+}
