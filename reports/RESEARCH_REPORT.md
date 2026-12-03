@@ -121,8 +121,24 @@ surprise +0.08% (+0.14%), pre-announcement run-up -0.11% (reversal), 3-month rev
 -0.40% (-0.28%): meeting expectations exactly is mildly disappointing. Guidance carries about as much as the
 quarter itself, and the coefficients are stable across the two periods.
 
-*Management commentary* (tone of the press release) was pre-registered as exploratory on a semiconductor subsample;
-it was not run in this round.
+**Management commentary (exploratory, pre-registered as such).** Loughran-McDonald net tone of the earnings press
+release, 100 x (positive - negative words) / words after removing table rows, contact lines and safe-harbour
+paragraphs, for the semiconductor companies whose 8-K item 2.02 releases are cached locally (3,170 releases, 52
+companies). Matched to 1,458 announcements of 27 companies in the panel (filing accepted within a day of the
+announcement date; 891 in 2009-2018, 567 in 2019-2025), the reaction model R2 was refitted with and without tone:
+
+| R2 on the semiconductor subsample | test log score | out-of-sample R^2 | tone effect per sd, train [95%] | full sample [95%] |
+|---|---|---|---|---|
+| numbers and guidance only | 1.0657 | 6.48% | - | - |
+| + net tone | 1.0657 | 6.45% | +23 bp [-19, +63] | +36 bp [-1, +78] |
+| + abnormal tone (vs the company's earlier releases) | 1.0650 | 6.39% | +0 bp [-42, +47] | +0 bp [-35, +34] |
+
+Out-of-sample gain in log score from tone: -0.00006 [-0.0037, +0.0038]; from abnormal tone -0.0007 [-0.0038, +0.0026].
+Tone is almost uncorrelated with the surprises (0.02 with EPS, 0.02 with revenue) and only weakly with guidance news
+(0.09), so it is not a restatement of the numbers - but in this sample it adds no explanatory power out of sample.
+The point estimate (more positive releases, slightly better reactions) is in the direction the literature reports;
+with 891 training events the interval is about +-40 bp per standard deviation, too wide to separate a real effect of
+that size from zero.
 
 ## 6. Do probabilistic forecasts improve decisions? (section F)
 
@@ -205,9 +221,10 @@ of a drifting base rate.
   CRSP-I/B/E/S link carried forward past 2025-12-31 (both end there); the 2004-2025 panel is byte-for-byte the same
   sample (44,005 events).
 * **B4 run length**: see section 8.
-* **Not run**: the exploratory management-commentary tone study (section E). Exploratory; no hypothesis depends on it.
-  The driver-vs-consensus comparison (section D) was run after the main sections, unchanged from the plan except that
-  the default prior replaces the Compustat prior to avoid look-ahead.
+* **Run after the main sections** (both exploratory, as pre-registered): the driver-vs-consensus comparison (section D;
+  default prior instead of the Compustat prior to avoid look-ahead) and the press-release tone study (section 5). The
+  tone study includes semiconductor announcements whether or not the company was in the S&P 500 at the time (the
+  cached releases set the sample), and matches companies through their current Compustat CIK.
 * **Known biases**: current (not point-in-time) GICS sectors in B4's sector effects; I/B/E/S announcement times;
   monthly rather than final consensus. Costs ignore the index hedge.
 * **What would change the conclusions**: a forecast that uses information *not* already public at the origin

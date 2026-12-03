@@ -1,10 +1,10 @@
 {
  "schema": "bec.experiment_registry",
  "schema_version": "1.0",
- "generated_at": "2026-12-02T14:10:33Z",
+ "generated_at": "2026-12-03T05:58:29Z",
  "package_version": "0.1.0",
  "model_version": "bec-0.1.0",
- "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+ "git_commit": "a647431468d56ea7a3fd4e52058f0738c3399c2d",
  "experiment_id": "REGISTRY",
  "config": {},
  "config_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -15,9 +15,9 @@
    "experiment_id": "EXP-A-base-rates",
    "schema": "bec.base_rates_by_year",
    "file": "results/beat/base_rates_by_year.json",
-   "generated_at": "2026-12-02T14:10:32Z",
+   "generated_at": "2026-12-03T05:58:28Z",
    "model_version": "bec-0.1.0",
-   "git_commit": "47a3ac9b8fbac94ff50e7f1f4602b8ce85c46b3f",
+   "git_commit": "a647431468d56ea7a3fd4e52058f0738c3399c2d",
    "result_kind": "in_sample",
    "data_provenance": [
     "ibes"
@@ -124,6 +124,20 @@
    "data_provenance": [
     "ibes",
     "crsp"
+   ]
+  },
+  {
+   "experiment_id": "EXP-E2-tone",
+   "schema": "bec.tone_study",
+   "file": "results/reaction/tone_study.json",
+   "generated_at": "2026-12-03T05:57:17Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "a647431468d56ea7a3fd4e52058f0738c3399c2d",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp",
+    "sec"
    ]
   },
   {

@@ -1,0 +1,115 @@
+{
+ "schema": "bec.tone_study",
+ "schema_version": "1.0",
+ "generated_at": "2026-12-03T05:57:17Z",
+ "package_version": "0.1.0",
+ "model_version": "bec-0.1.0",
+ "git_commit": "a647431468d56ea7a3fd4e52058f0738c3399c2d",
+ "experiment_id": "EXP-E2-tone",
+ "config": {
+  "train": "2009-2018",
+  "test": "2019-2025",
+  "dictionary": "LM_MasterDictionary.csv",
+  "match_window_days": 1
+ },
+ "config_sha256": "7e384f9e3a4b1a902ec5bd2e37c2d53757d6c5a25a55ad862e11bdb6193acae8",
+ "data_provenance": [
+  {
+   "source": "LSEG I/B/E/S via WRDS (statsum, act, det_guidance, surpsum)",
+   "licence": "licensed; only derived statistics are published",
+   "key": "ibes"
+  },
+  {
+   "source": "CRSP daily stock file v2 and S&P 500 index via WRDS",
+   "licence": "licensed; only derived statistics are published",
+   "key": "crsp"
+  },
+  {
+   "source": "SEC EDGAR XBRL companyfacts (data.sec.gov)",
+   "licence": "public domain (US government)",
+   "key": "sec"
+  }
+ ],
+ "result_kind": "out_of_sample",
+ "payload": {
+  "n_events": 1458,
+  "n_train": 891,
+  "n_test": 567,
+  "companies": 27,
+  "releases_read": 3170,
+  "tone_train_mean": -0.07567621001555311,
+  "tone_train_sd": 0.8272610959350015,
+  "corr_tone_eps_surprise": 0.021557825862165265,
+  "corr_tone_rev_surprise": 0.021662565201274384,
+  "corr_tone_guidance": 0.08667660941916415,
+  "variants": {
+   "numbers only": {
+    "test_log_score": 1.0657301781891941,
+    "oos_r2": 0.06481004756899167,
+    "coef_train": {},
+    "coef_full_sample": {}
+   },
+   "numbers + tone": {
+    "test_log_score": 1.0656722536466046,
+    "oos_r2": 0.0644543213206269,
+    "coef_train": {
+     "tone": {
+      "mean": 0.002286055315440534,
+      "lo": -0.0018754704156842264,
+      "hi": 0.006300014980532367,
+      "per_sd_bp": 22.860553154405338
+     }
+    },
+    "coef_full_sample": {
+     "tone": {
+      "mean": 0.0036308349242131417,
+      "lo": -0.00012893952157448077,
+      "hi": 0.007820527671345357,
+      "per_sd_bp": 36.30834924213141
+     }
+    }
+   },
+   "numbers + abnormal tone": {
+    "test_log_score": 1.0650182811402429,
+    "oos_r2": 0.06385197291836375,
+    "coef_train": {
+     "abn_tone": {
+      "mean": 2.0608720217131478e-05,
+      "lo": -0.004198130633339178,
+      "hi": 0.00469233499188114,
+      "per_sd_bp": 0.20608720217131477
+     }
+    },
+    "coef_full_sample": {
+     "abn_tone": {
+      "mean": 6.02060151079863e-06,
+      "lo": -0.00348209912549493,
+      "hi": 0.0034411337149982306,
+      "per_sd_bp": 0.0602060151079863
+     }
+    }
+   }
+  },
+  "log_score_gain_tone": {
+   "estimate": -5.792454258930428e-05,
+   "lo": -0.0036594469108403934,
+   "hi": 0.0037718585213876487,
+   "upper_95": 0.0032586085878001138,
+   "lower_95": -0.003065573452827771,
+   "p_ge_0": 0.4935,
+   "p_le_0": 0.5065,
+   "n_blocks": 207
+  },
+  "log_score_gain_abnormal_tone": {
+   "estimate": -0.0007118970489510158,
+   "lo": -0.0037464209111166646,
+   "hi": 0.002565582543582865,
+   "upper_95": 0.0019819239758928223,
+   "lower_95": -0.003245887472891517,
+   "p_ge_0": 0.328,
+   "p_le_0": 0.672,
+   "n_blocks": 207
+  },
+  "note": "exploratory (pre-registration section E): semiconductor companies with locally cached 8-K releases; Loughran-McDonald net tone = 100 x (positive - negative) / words after removing tables, contacts and safe-harbour text"
+ }
+}

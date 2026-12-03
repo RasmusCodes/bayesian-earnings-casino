@@ -6,6 +6,8 @@
 | I/B/E/S (LSEG) via WRDS | consensus snapshots (EPS, revenue, gross margin, EBITDA, ...), actuals with announcement times, company guidance, surprise summaries | your WRDS account | licensed | **no** - only derived statistics |
 | CRSP via WRDS | daily returns, prices, quotes (to 2025-12-31), S&P 500 membership and index | your WRDS account | licensed | **no** - only derived statistics |
 | Compustat via WRDS | quarterly line items for population priors | your WRDS account | licensed | **no** - only aggregate prior parameters |
+| SEC EDGAR 8-K item 2.02 press releases | text of earnings releases for the tone study (semiconductor companies) | read from a local cache (`BEC_RELEASES_DIR`, format in `bec/reaction/tone.py`) | public domain | no - only tone statistics |
+| Loughran-McDonald master dictionary | positive / negative / uncertainty word lists | download from sraf.nd.edu, `BEC_LM_DICTIONARY` or `data/raw/lm/` | free for academic use | no |
 | Synthetic | panels with known answers | `bec.data.synthetic` | MIT | generated on demand |
 | Your CSVs | history, expectations (e.g. your own consensus), events | `bec.data.csv_provider` | yours | never committed by the code |
 

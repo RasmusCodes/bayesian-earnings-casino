@@ -74,7 +74,7 @@ def main() -> None:
         research["base_rates_by_year"] = br["payload"]
     research["surprise"] = {k: load(f"surprise/{k}.json")["payload"] for k in ("rev", "eps", "gm") if load(f"surprise/{k}.json")}
     for name, rel in (("reaction", "reaction/reaction.json"), ("decision", "decision/decision.json"),
-                      ("drivers", "drivers/drivers_vs_consensus.json"),
+                      ("drivers", "drivers/drivers_vs_consensus.json"), ("tone", "reaction/tone_study.json"),
                       ("priors_sensitivity", "sensitivity/prior_sensitivity.json"),
                       ("samplers", "samplers/sampler_comparison.json"), ("driver_priors", "priors/driver_priors.json")):
         doc = load(rel)

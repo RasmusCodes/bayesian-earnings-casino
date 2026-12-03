@@ -69,7 +69,10 @@ test years were touched. In brief:
 4. **Predictable outcomes, unpredictable reactions.** Beats are predictable (AUC 0.72 on the test years, 0.73 in
    2026), and realised news explains 6% of announcement returns, but forecast announcement returns built from
    public information have no correlation with realised ones (0.002); no trading edge survived costs (H8, H9).
-5. **Bayesian combination needs honest variances.** A history-only driver model was three times worse than
+5. **Words add little once the numbers are known.** Press-release tone (Loughran-McDonald lists, tables and safe-harbour
+   text removed) is nearly uncorrelated with the surprises, yet adding it to the reaction model did not improve
+   out-of-sample predictions on 1,458 semiconductor announcements.
+6. **Bayesian combination needs honest variances.** A history-only driver model was three times worse than
    consensus, and naive precision-weighted fusion made the consensus forecast worse, because the driver model's
    posterior was overconfident relative to its real errors.
 

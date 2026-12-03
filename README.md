@@ -40,6 +40,9 @@ What it means:
   beat the empirical-Bayes prior (worth about 14). Company beat propensities drift; a stationary hierarchy
   underestimates how different companies are *now*. The hyperprior itself did not matter (full Bayes = empirical Bayes
   to four decimals with ~900 companies).
+* **Management tone adds nothing measurable.** Loughran-McDonald tone of 3,170 semiconductor earnings releases, matched
+  to 1,458 announcements: +36 bp per standard deviation over the full sample (interval -1 to +78 bp), no out-of-sample
+  gain once the numbers and guidance are known (exploratory).
 * **Heavy tails are the default.** Surprises and announcement returns need Student-t errors (fitted degrees of
   freedom 2-5); normal models are badly calibrated in the tails (PIT distance 0.18 vs 0.04 for revenue).
 * **Bayesian and penalised regression coincide at this sample size.** B4 (HMC, priors) and B5 (scikit-learn L2) give
