@@ -7,6 +7,7 @@
     python scripts/run_research.py sensitivity   # section G (prior sensitivity)
     python scripts/run_research.py samplers      # section H (our HMC/Gibbs vs NumPyro NUTS)
     python scripts/run_research.py guidance      # section I (guidance revisions, HG1-HG2; addendum)
+    python scripts/run_research.py pricing       # section J (is the predictable part priced? HJ1-HJ2; addendum 2)
     python scripts/run_research.py all
 
 Public outputs (aggregates only) go to results/<section>/; per-event predictions (they embed licensed I/B/E/S and
@@ -831,10 +832,122 @@ def section_guidance(ev: pd.DataFrame) -> dict:
     return summary
 
 
+# ===================================== J. is the predictable part of a guidance revision priced? (addendum 2)
+def section_pricing(ev: pd.DataFrame) -> dict:
+    """Pre-registered in reports/PREREGISTRATION_ADDENDUM_PRICING.md. Needs section I's private forecasts and section
+    E's reaction model (winsorisation bounds of the own-news controls)."""
+    import pickle
+    from bec.research import decision as D
+    from bec.research import guidance_pricing as GP
+    t0 = time.time()
+    s = GP.pricing_sample(ev, pd.read_parquet(PRIV / "guidance_revisions.parquet"))
+    yr = s.anndats.dt.year.to_numpy()
+    ref, val, test = (yr >= 2004) & (yr <= 2018), (yr >= 2015) & (yr <= 2018), (yr >= 2019) & (yr <= 2025)
+    wk = weeks(s.anndats)
+    have = np.isfinite(s[[f"ed_{m}" for m in GP.MODELS]].to_numpy()).all(axis=1)
+    bounds = {}
+
+    def car_pct(col: str, winsorise: bool = True) -> np.ndarray:
+        x = 100.0 * s[col].to_numpy(dtype=float)
+        if not winsorise:
+            return x
+        lo, hi = GP.winsor_bounds(x[ref])
+        bounds[col] = [lo, hi]
+        return np.clip(x, lo, hi)
+
+    car, car_m1, post = car_pct("car_0_1"), car_pct("car_m1_1"), car_pct("car_post")
+    car_raw = car_pct("car_0_1", winsorise=False)
+    r2 = pickle.loads((PRIV / "reaction_r2.pkl").read_bytes())
+    eps = s.eps_surp_price.where(s.split_flag.fillna(0) == 0)
+    ctrl = pd.DataFrame({"eps_pos": eps.clip(lower=0).fillna(0.0), "eps_neg": eps.clip(upper=0).fillna(0.0),
+                         "rev_pos": s.rev_surp_pct.clip(lower=0).fillna(0.0),
+                         "rev_neg": s.rev_surp_pct.clip(upper=0).fillna(0.0)})
+    ctrl = ctrl.clip(r2.lo[ctrl.columns], r2.hi[ctrl.columns], axis=1)
+    ed = {m: s[f"ed_{m}"].to_numpy(dtype=float) for m in GP.MODELS}
+    uu = {m: s[f"u_{m}"].to_numpy(dtype=float) for m in GP.MODELS}
+    dd = s.d.to_numpy(dtype=float)
+
+    # pre-registered test (2019-2025, G5)
+    mt = test & have & np.isfinite(car)
+    log(f"pricing: {len(s)} guidance updates with returns; test {mt.sum()}, validation {(val & have).sum()}")
+    main = GP.pricing_test(car[mt], ed["G5"][mt], uu["G5"][mt], wk[mt], seed=71)
+    holm = M.holm({"HJ1": main["b_e"]["p_two_sided"], "HJ2": main["diff"]["p_ge_0"]})
+    excludes_zero = main["b_e"]["lo"] > 0 or main["b_e"]["hi"] < 0
+    hyps = {"HJ1": {"claim": "b_e != 0: the predictable part of a revision still moves the announcement price (two-sided)",
+                    **main["b_e"], **holm["HJ1"], "supported": bool(holm["HJ1"]["reject"] and excludes_zero)},
+            "HJ2": {"claim": "b_e < b_u: smaller announcement reaction to the predictable part than to the surprise",
+                    **main["diff"], **holm["HJ2"], "supported": bool(holm["HJ2"]["reject"] and main["diff"]["upper_95"] < 0)}}
+    # robustness, fixed in the addendum
+    rob = {}
+    m1 = mt & np.isfinite(car_m1)
+    rob["car_m1_1"] = GP.pricing_test(car_m1[m1], ed["G5"][m1], uu["G5"][m1], wk[m1], seed=72)
+    rob["unwinsorised"] = GP.pricing_test(car_raw[mt], ed["G5"][mt], uu["G5"][mt], wk[mt], seed=73)
+    rob["own_news_controls"] = GP.pricing_test(car[mt], ed["G5"][mt], uu["G5"][mt], wk[mt],
+                                               controls=ctrl.to_numpy()[mt], seed=74)
+    rob["own_news_controls"]["control_names"] = list(ctrl.columns)
+    rob["G2_own_record_only"] = GP.pricing_test(car[mt], ed["G2"][mt], uu["G2"][mt], wk[mt], seed=75)
+    rob["G4_ordered_logit"] = GP.pricing_test(car[mt], ed["G4"][mt], uu["G4"][mt], wk[mt], seed=76)
+    mv = val & have & np.isfinite(car)
+    rob["validation_2015_2018"] = GP.pricing_test(car[mv], ed["G5"][mv], uu["G5"][mv], wk[mv], seed=77)
+    rob["split_raise_lower"] = GP.split_test(car[mt], s.G5_raise.to_numpy()[mt], s.G5_lower.to_numpy()[mt], dd[mt],
+                                             wk[mt], seed=78)
+    # descriptive: quintiles of E[d] (cutoffs from the validation forecasts), trading rule, consensus, drift
+    cuts = GP.quintile_cutoffs(ed["G5"][mv])
+    q = GP.quintile_of(ed["G5"], cuts)
+    ir = s.implied_rev.to_numpy(dtype=float)
+    quint = {pn: GP.quintile_table(q[mk], ed["G5"][mk], dd[mk], car[mk], ir[mk]) for pn, mk in (("test", mt), ("validation", mv))}
+    by_dir = [{"direction": lab, "n": int((mt & (dd == k)).sum()), "mean_car": float(car[mt & (dd == k)].mean()),
+               "mean_expected_direction": float(ed["G5"][mt & (dd == k)].mean())}
+              for k, lab in ((-1, "lower"), (0, "maintain"), (1, "raise"))]
+    tdf = s[mt].reset_index(drop=True)
+    pos = GP.rule_positions(q[mt])
+    cost = D.event_costs(tdf)
+    ret = tdf.car_0_1.to_numpy(dtype=float)
+    book = D.daily_book(tdf, pos, ret, cost, "2019-01-01", "2025-12-31")
+    gross = D.daily_book(tdf, pos, ret, np.zeros_like(cost), "2019-01-01", "2025-12-31")
+    trade = D.strategy_stats(book, pos, pos * ret - np.abs(pos) * cost, pos * ret)
+    trade.update({"n_long": int((pos > 0).sum()), "n_short": int((pos < 0).sum()),
+                  "mean_car_long_pct": float(100 * ret[pos > 0].mean()), "mean_car_short_pct": float(100 * ret[pos < 0].mean()),
+                  "mean_cost_pct": float(100 * cost[pos != 0].mean()),
+                  "sharpe_gross": float(gross.mean() / gross.std(ddof=1) * np.sqrt(252)),
+                  "cumulative": {"dates": [str(x.date()) for x in book.resample("W").sum().index],
+                                 "cum": np.cumsum(book.resample("W").sum().to_numpy()).tolist()}})
+    mi = mt & np.isfinite(ir)
+    implied = {"n": int(mi.sum()), "pearson": float(np.corrcoef(ed["G5"][mi], ir[mi])[0, 1]),
+               "spearman": float(stats.spearmanr(ed["G5"][mi], ir[mi]).statistic)}
+    mp = mt & np.isfinite(post)
+    drift = GP.pricing_test(post[mp], ed["G5"][mp], uu["G5"][mp], wk[mp], seed=79)
+    summary = {"n_events_all_years": int(len(s)), "n_test": int(mt.sum()), "n_validation": int(mv.sum()),
+               "winsor_bounds_pct": bounds, "quintile_cutoffs": cuts.tolist(), "main": main, "hypotheses": hyps,
+               "robustness": rob,
+               "descriptive": {"quintiles": quint, "by_realised_direction_exploratory": by_dir, "trading_rule": trade,
+                               "implied_revision": implied, "drift_car_2_61_exploratory": drift}}
+    write_json(RES / "pricing" / "guidance_pricing.json", "guidance_pricing_summary", summary, experiment_id="EXP-J-pricing",
+               config={"forecast": "G5 (best validation log loss in section I)", "return": "CAR[0,+1] in percent",
+                       "winsorise": "2004-2018 guidance-update events, 1st/99th percentiles",
+                       "bootstrap": "calendar weeks, 2000 resamples", "val_years": VAL_YEARS, "test_years": TEST_YEARS,
+                       "preregistration": "reports/PREREGISTRATION_ADDENDUM_PRICING.md"}, provenance=PROV_IBES)
+    rows = []
+    for spec, r in [("main", main)] + [(k, v) for k, v in rob.items() if k != "split_raise_lower"] + [("drift_exploratory", drift)]:
+        for coef in ("b_e", "b_u", "diff", "anticipated"):
+            rows.append({"spec": spec, "coefficient": coef, "n": r["n"],
+                         **{k: r[coef][k] for k in ("estimate", "lo", "hi", "p_two_sided")}})
+    for coef in ("c_raise", "c_lower", "b_raise", "b_lower", "anticipated_raise", "anticipated_lower"):
+        r = rob["split_raise_lower"]
+        rows.append({"spec": "split_raise_lower", "coefficient": coef, "n": r["n"],
+                     **{k: r[coef][k] for k in ("estimate", "lo", "hi", "p_two_sided")}})
+    write_csv(RES / "pricing" / "pricing_regressions.csv", "guidance_pricing_regressions", rows,
+              experiment_id="EXP-J-pricing", provenance=PROV_IBES)
+    log(f"pricing: done in {time.time() - t0:.0f}s; b_e {main['b_e']['estimate']:.3f} [{main['b_e']['lo']:.3f}, "
+        f"{main['b_e']['hi']:.3f}], b_u {main['b_u']['estimate']:.3f}; HJ1 {hyps['HJ1']['supported']}, "
+        f"HJ2 {hyps['HJ2']['supported']}")
+    return summary
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("section", choices=["beat", "surprise", "drivers", "reaction", "tone", "decision", "sensitivity", "samplers",
-                                        "guidance", "all"])
+                                        "guidance", "pricing", "all"])
     ap.add_argument("--targets", nargs="*", help="beat: eps_beat rev_beat gm_miss ebitda_beat; surprise: rev eps gm")
     a = ap.parse_args()
     ev = load_events()
