@@ -7,7 +7,7 @@ two models used for that question (section I of the research, pre-registered in
 
 * the **Dirichlet-multinomial**, the three-outcome version of the beta-binomial (chapters 2 and 8): every company
   has its own habit, shrunk toward the population's;
-* the **ordered logit**: one score built from features, cut into three ordered outcomes, sampled by our HMC
+* the **ordered logit**: one score built from features, cut into three ordered outcomes, sampled by this project's HMC
   (chapter 6).
 
 ## Intuition
@@ -20,7 +20,7 @@ from the population mix in proportion to how much evidence it has.
 
 The ordered logit asks a different question: given what is known three days before the announcement (the habit,
 how often the company beats, how analysts have been revising), how far along the scale lower < maintain < raise
-should we expect it to land?
+should it be expected to land?
 
 ## The Dirichlet-multinomial
 
@@ -94,7 +94,7 @@ with $\operatorname{softplus}(x) = \log(1 + e^x)$ evaluated by `np.logaddexp(0, 
 The last term is evaluated as $\Delta + \log(1 - e^{-\Delta})$, which does not overflow for large $\Delta$. The test
 `test_ordered_logit_gradient_probabilities_and_stability` puts a "maintain" at $\eta = -40$ ($a_1 = 40$,
 $a_2 = 40.1$): the exact log probability is about $-42.35$, the naive $\log(F_2 - F_1)$ is $\log 0$ (clipped at
-$10^{-300}$, about $-691$), and ours matches the exact value to $10^{-9}$.
+$10^{-300}$, about $-691$), and the stable form matches the exact value to $10^{-9}$.
 
 **Gradients.** Using $\frac{d}{da}\operatorname{softplus}(a) = \sigma(a)$, with $F_k = \sigma(a_k)$:
 
@@ -158,6 +158,39 @@ better; guessing one third each scores $\log 3 = 1.0986$:
   within 0.065 posterior standard deviations on every coefficient.
 
 Full results, transitions and calibration: `reports/RESEARCH_REPORT.md`, section 9.
+
+## Is the predictable part priced? (section J)
+
+A forecast of the revision is only worth money if the market has not made the same forecast. The test splits each
+realised direction $d \in \{-1, 0, +1\}$ into the part the model expected and the surprise,
+
+$$d = E[d] + u, \qquad E[d] = P(\text{raise}) - P(\text{lower}),$$
+
+and regresses the announcement return on both:
+
+$$\mathrm{CAR} = a + b_e\,E[d] + b_u\,u + e .$$
+
+Two benchmarks pin down the reading. A market that already holds the predictable part reacts only to the surprise:
+$b_e = 0$. A market that ignored the forecast reacts to the realised direction whatever was expected:
+$\mathrm{CAR} = a + b\,d = a + b\,E[d] + b\,u$, so $b_e = b_u$. More generally, if the market expected $k$ times the
+model's direction, the reaction is $b\,(d - k\,E[d]) = b\,u + b\,(1 - k)\,E[d]$, so the **share anticipated**
+$k = 1 - b_e/b_u$ is 0 for the naive market, 1 for a market that knows exactly what the model knows, and above 1 for a
+market whose expectation runs ahead of the model. When the forecast is calibrated, $u$ is uncorrelated with $E[d]$, so
+$b_e$ is also the slope of the return on $E[d]$ alone.
+
+**Inference without refitting on re-stacked rows.** Returns of announcements in the same week move together, so the
+bootstrap resamples whole calendar weeks. Least squares needs only $X^\top X$ and $X^\top y$, and both are sums over
+weeks: a resample that draws week $w$ $k_w$ times has $X^\top X = \sum_w k_w X_w^\top X_w$ and
+$X^\top y = \sum_w k_w X_w^\top y_w$. Computing the per-week sums once turns each of the 2,000 refits into a 3 x 3
+solve (`research/guidance_pricing.py::bootstrap_ols`, tested against a regression on the re-stacked rows).
+
+**What the data said** (test years 2019-2025, 4,443 updates, CAR[0,+1] in percentage points): $b_u = +1.95$
+$[1.69, 2.23]$ and $b_e = -0.79$ $[-1.58, -0.003]$, so the share anticipated is 1.41 $[1.00, 1.81]$. Prices react to
+the surprise and not to the forecastable part, which if anything earns a small negative return: the market's bar
+for a likely raiser sits above the model's. The negative sign holds in every robustness check, but the interval
+includes zero in three of six. Buying the likeliest raisers and shorting the likeliest cutters lost money (net Sharpe
+-0.70). Same lesson as for beats in chapter 11: public information about the coming news is already in the price.
+Details: `reports/RESEARCH_REPORT.md`, section 10.
 
 ## Assumptions and limits
 

@@ -48,7 +48,7 @@ The pre-registration (`reports/PREREGISTRATION.md`) fixed every model, metric an
 test years were touched. In brief:
 
 * **Beat probabilities (A).** Pooled rate (beta-binomial), company rate (Laplace's rule), hierarchical beta-binomial
-  (chapter 8), and a Bayesian logistic regression with sector random intercepts fitted by our HMC (chapter 6), scored by
+  (chapter 8), and a Bayesian logistic regression with sector random intercepts fitted by this project's HMC (chapter 6), scored by
   log loss and calibration (chapter 10) with a weekly block bootstrap.
 * **Surprise distributions (B, C).** Pooled normal and Student-t vs a hierarchical Student-t fitted by
   Metropolis-within-Gibbs (chapter 5) whose company posteriors are updated on a grid at every forecast origin.
@@ -78,7 +78,8 @@ test years were touched. In brief:
 7. **Guidance habits are real but not one-dimensional.** A company's record of raising, maintaining and lowering its
    full-year guidance predicts its next update (after a raise, another raise 60% of the time against 47% overall).
    The hierarchy beat one market-wide mix but again pooled too hard, and an unordered model beat the ordered logit,
-   because a habit of raising does not make a cut any less likely (section I, chapter 12).
+   because a habit of raising does not make a cut any less likely (section I, chapter 12). The market already knows
+   the habit: announcement returns follow the surprise in a revision, not its forecastable part (section J).
 
 ## Where to go next
 

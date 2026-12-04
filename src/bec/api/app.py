@@ -177,7 +177,7 @@ def experiments():
 @app.get("/results/{section}")
 def results(section: str):
     allowed = {"beat", "surprise", "reaction", "decision", "sensitivity", "samplers", "priors", "templates", "drivers",
-               "guidance"}
+               "guidance", "pricing"}
     if section not in allowed:
         raise HTTPException(404, f"section must be one of {sorted(allowed)}")
     folder = ROOT / "results" / section

@@ -1,10 +1,10 @@
 {
  "schema": "bec.experiment_registry",
  "schema_version": "1.0",
- "generated_at": "2026-12-04T01:15:12Z",
+ "generated_at": "2026-12-04T07:22:50Z",
  "package_version": "0.1.0",
  "model_version": "bec-0.1.0",
- "git_commit": "68cba3310402d0c66e199ab1154a80e8624e728d",
+ "git_commit": "b97d362eea681dcb8e5ea9f76abfa9eed9582b18",
  "experiment_id": "REGISTRY",
  "config": {},
  "config_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -15,9 +15,9 @@
    "experiment_id": "EXP-A-base-rates",
    "schema": "bec.base_rates_by_year",
    "file": "results/beat/base_rates_by_year.json",
-   "generated_at": "2026-12-04T01:15:11Z",
+   "generated_at": "2026-12-04T07:22:50Z",
    "model_version": "bec-0.1.0",
-   "git_commit": "68cba3310402d0c66e199ab1154a80e8624e728d",
+   "git_commit": "b97d362eea681dcb8e5ea9f76abfa9eed9582b18",
    "result_kind": "in_sample",
    "data_provenance": [
     "ibes"
@@ -131,10 +131,23 @@
    "experiment_id": "EXP-I-shares",
    "schema": "bec.guidance_shares_by_year",
    "file": "results/guidance/shares_by_year.json",
-   "generated_at": "2026-12-04T01:15:11Z",
+   "generated_at": "2026-12-04T07:22:50Z",
    "model_version": "bec-0.1.0",
-   "git_commit": "68cba3310402d0c66e199ab1154a80e8624e728d",
+   "git_commit": "b97d362eea681dcb8e5ea9f76abfa9eed9582b18",
    "result_kind": "in_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp"
+   ]
+  },
+  {
+   "experiment_id": "EXP-J-pricing",
+   "schema": "bec.guidance_pricing_summary",
+   "file": "results/pricing/guidance_pricing.json",
+   "generated_at": "2026-12-04T07:19:59Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "b97d362eea681dcb8e5ea9f76abfa9eed9582b18",
+   "result_kind": "out_of_sample",
    "data_provenance": [
     "ibes",
     "crsp"

@@ -21,7 +21,7 @@ $$p(\theta \mid x) = \frac{p(x \mid \theta)\,p(\theta)}{p(x)},\qquad p(x) = \int
   function of $\theta$ it is *not* a density - it need not integrate to one.
 * $p(\theta \mid x)$, the **posterior**.
 * $p(x)$, the **evidence** or marginal likelihood: the prior predictive probability of what you saw. It does not
-  depend on $\theta$, so for the *shape* of the posterior we can write
+  depend on $\theta$, so for the *shape* of the posterior one can write
   $p(\theta \mid x) \propto p(x \mid \theta)\,p(\theta)$; for *comparing models* it is everything (chapter 9).
 
 **Sequential updating.** With two conditionally independent observations,

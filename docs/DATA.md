@@ -27,6 +27,9 @@ Gotchas found and handled:
   (a split in between) are flagged and dropped from EPS comparisons (45 of 44,005 events).
 * Guidance codes (from `tr_ibes_guidance` lookup tables): `guidance_code` 01 = below consensus, 02 = above,
   03 = in line, 06 = no comparison; `range_desc` 01 = range, 02 = point; `diff_code` 01 = comparable basis.
+* Fiscal-year EPS guidance and the consensus at that moment can be on different bases: 3 of 4,308 test-period
+  guidance updates imply a gap of more than 50% of the share price between the consensus and the previous guidance.
+  Statistics built on that gap (section J's implied revision) are reported as medians and rank correlations.
 * CRSP's v2 daily file ends 2025-12-31; S&P membership too. For announcements in 2026 (I/B/E/S runs to
   August 2026) membership is carried forward from 2025-12-31 and flagged (`sp500_carried`); these events are used
   only for the outcome-only extension, never for returns.

@@ -30,7 +30,7 @@ sim = ds.simulate(10000, np.random.default_rng(0), shift={"rev_growth": 0.03}, s
 | POST | `/conjugate/beta-binomial` | `{alpha, beta, successes, trials, level}` -> posterior, mean, `p_next`, equal-tailed and HPD intervals, log evidence |
 | POST | `/conjugate/normal` | `{prior_mean, prior_sd, observation, noise_sd}` -> posterior mean/sd, weight on the observation |
 | GET | `/experiments` | the experiment registry |
-| GET | `/results/{section}` | stored outputs of beat, surprise, drivers, reaction, decision, sensitivity, samplers, guidance, priors, templates |
+| GET | `/results/{section}` | stored outputs of beat, surprise, drivers, reaction, decision, sensitivity, samplers, guidance, pricing, priors, templates |
 
 Interactive documentation at `/docs` when the server runs. Driver names: `rev_growth, gross_margin, opex_growth,
 da_ratio, nonop_ratio, tax_rate, share_growth, capex_ratio, other_cash_ratio`.

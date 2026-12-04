@@ -2,8 +2,10 @@
 
 *Pre-registered in `reports/PREREGISTRATION.md` (git commit `47a3ac9`, 2026-11-28) before any model was fitted to the
 validation (2015-2018) or test (2019-2025) announcements. Section 9 (guidance revisions) was pre-registered separately
-in `reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md` (commit `286ea64`, 2026-12-03) before any revision model was fitted.
-Everything below is reported whatever its sign.*
+in `reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md` (commit `286ea64`, 2026-12-03) before any revision model was fitted,
+and section 10 (whether the predictable part of a revision is priced) in `reports/PREREGISTRATION_ADDENDUM_PRICING.md`
+(commit `e832388`, 2026-12-04) before any return was related to a revision. Everything below is reported whatever its
+sign.*
 
 ## 1. Data and design in one page
 
@@ -160,7 +162,7 @@ mean. Costs 2 x (quoted half-spread + 2 bp), 7.2 bp on average.
   E[g(s)] exceed g(E[s]) by 6 bp on average (Jensen), but neither tracks what happens.
 
 Reading: knowing that a company will probably beat is worth nothing if everyone knows it. The surprise that moves
-prices is relative to the expectation the market actually holds (often above the published consensus), and our
+prices is relative to the expectation the market actually holds (often above the published consensus), and the
 forecasts of beats are built from public information that is already in that expectation.
 
 ## 7. Prior sensitivity (section G)
@@ -187,14 +189,14 @@ Eight schools with a half-Cauchy(5) prior on tau; exact grid posterior mu 7.81, 
 
 | Sampler | E[mu] | E[tau] | R-hat (tau) | ESS (tau) | ESS / s | divergences |
 |---|---|---|---|---|---|---|
-| our HMC, non-centred | 7.81 | 3.62 | 1.000 | 6,499 | 1,157 | 0 |
-| our HMC, centred | 7.91 | 4.20 | 1.018 | 210 | 7 | 121 |
+| own HMC, non-centred | 7.81 | 3.62 | 1.000 | 6,499 | 1,157 | 0 |
+| own HMC, centred | 7.91 | 4.20 | 1.018 | 210 | 7 | 121 |
 | NumPyro NUTS (incl. JIT compile) | 7.92 | 3.64 | 1.000 | 4,641 | 115 | 2 |
-| our Gibbs (uniform tau prior; exact 7.93 / 6.58) | 8.08 | 6.79 | 1.011 | 665 | 749 | - |
+| own Gibbs (uniform tau prior; exact 7.93 / 6.58) | 8.08 | 6.79 | 1.011 | 665 | 749 | - |
 
 The centred sampler cannot enter the funnel's neck: it overstates tau and diverges. On the beat regression
-(2004-2014 window, 21,717 events, 9 features, 12 sector intercepts) our HMC and NumPyro agree on every coefficient to
-three decimals (NumPyro 93 s, min ESS 3,934; ours 215 s, min ESS 1,640, max R-hat 1.006); the Laplace approximation
+(2004-2014 window, 21,717 events, 9 features, 12 sector intercepts) this project's HMC and NumPyro agree on every coefficient to
+three decimals (NumPyro 93 s, min ESS 3,934; this project's HMC 215 s, min ESS 1,640, max R-hat 1.006); the Laplace approximation
 without sector effects is close. In the pre-registered walk-forward, B4 was refitted with short runs (2 chains x 400
 draws) and its population intercept parameters showed R-hat up to 1.2; predictions were unaffected (B4 = B5 to four
 decimals) and longer runs converge, so this is reported as a run-length warning, not a model failure.
@@ -258,14 +260,88 @@ What it means:
 * **Samplers.** The yearly G4 fits (2 chains x 400 draws) had max R-hat 1.005-1.014, min bulk ESS 213-460 and no
   divergences. On the 2019 training window (11,280 updates) 4 chains x 1,000 draws of this project's HMC and NumPyro NUTS
   on the same model agree within 0.065 posterior sd on every coefficient (cutpoint c1 -1.6626 vs -1.6624; NumPyro 81 s
-  including compilation, ours 425 s on a shared machine).
+  including compilation, this project's HMC 425 s on a shared machine).
 * **2026 extension** (435 updates, 54% raised, 12% lowered; outcome only): G2 0.8638, G5 0.8653, G4 0.8936, G3 0.8986,
   G1 0.9732 - the same ranking, with worse calibration (ECE of P(raise) 0.09-0.14) as the raise share reached a new high.
 
-Not tested: whether the predictable part of a guidance revision is already in the price before the announcement (the
-analogue of section 6 for beats). Guidance news enters the reaction model (section 5) only as the realised change.
+Whether the predictable part of a revision is already in the price is the subject of section 10.
 
-## 10. Outcome-only extension: 2026 announcements
+## 10. Is the predictable part of a guidance revision priced? (section J, pre-registered addendum 2)
+
+**Design** (`reports/PREREGISTRATION_ADDENDUM_PRICING.md`, committed before any return was related to a revision).
+Each of section 9's 4,443 test-period updates has CRSP returns. Its realised direction d (-1 lower, 0 maintain,
++1 raise) splits into the part G5 could forecast three days earlier, E[d] = P(raise) - P(lower), and the surprise
+u = d - E[d]. Least squares of the announcement return on both: CAR[0,+1] = a + b_e E[d] + b_u u, in percentage
+points, winsorised at the 2004-2018 1st/99th percentiles (-15.7%, +14.4%), with a weekly block bootstrap (2,000
+resamples, 326 weeks). If the market already holds the predictable part, b_e = 0; if it ignored it, b_e = b_u. G5 was
+chosen for its best validation log loss in section 9.
+
+| | estimate | 95% interval |
+|---|---|---|
+| b_u, reaction to the surprise | +1.95 | [+1.69, +2.23] |
+| b_e, reaction to the predictable part | -0.79 | [-1.58, -0.003] |
+| b_e - b_u | -2.74 | [-3.60, -1.93] |
+| share anticipated, 1 - b_e / b_u | 141% | [100%, 181%] |
+
+| | Hypothesis | Result |
+|---|---|---|
+| HJ1 | b_e is not zero (two-sided) | **supported, at the margin and in the "over-anticipated" direction**: -0.79 [-1.58, -0.003], Holm p 0.048 |
+| HJ2 | b_e < b_u | **supported**: -2.74 [-3.60, -1.93], one-sided 95% bound -2.03, Holm p < 0.001 |
+
+The stated expectation for HJ1 was "not supported". It is supported by the pre-registered rule, but barely: the
+bootstrap p of 0.048 carries a Monte Carlo error of about +-0.005, and week-clustered standard errors (a check added
+after the run) give p 0.043. The predictable part does not earn a positive announcement return; if anything it earns
+a negative one.
+
+Robustness, all fixed in the addendum (CAR in percentage points per unit of direction):
+
+| Specification | n | b_e [95%] | b_u | anticipated |
+|---|---|---|---|---|
+| **pre-registered**: G5, CAR[0,+1] winsorised | 4,443 | -0.79 [-1.58, -0.003] | 1.95 | 141% |
+| CAR[-1,+1] | 4,443 | -0.58 [-1.35, +0.19] | 2.00 | 129% |
+| unwinsorised CAR[0,+1] | 4,443 | -0.83 [-1.66, -0.01] | 2.10 | 140% |
+| adding the quarter's EPS and revenue surprises | 4,443 | -1.35 [-2.12, -0.61] | 1.64 | 183% |
+| E[d] from G2 (the company's own record only) | 4,443 | -0.68 [-1.58, +0.22] | 1.75 | 139% |
+| E[d] from G4 (ordered logit) | 4,443 | -0.90 [-1.73, -0.08] | 1.94 | 146% |
+| validation years 2015-2018 | 2,997 | -0.65 [-1.40, +0.19] | 1.93 | 134% |
+
+Raises and cuts separately: an unexpected cut costs -2.56 [-3.01, -2.14] and an unexpected raise earns +1.49
+[+1.11, +1.89], a 1.7-to-1 asymmetry; the predictable parts, -1.25 [-3.20, +0.73] for P(raise) and -0.16
+[-3.59, +3.21] for P(lower), are too noisy to say which side carries the negative b_e.
+
+Descriptive, test years, quintiles of E[d] with cutoffs from the validation years (more updates fall in the top
+quintile because raises became more common after 2018):
+
+| Quintile | mean E[d] | raised | lowered | mean CAR[0,+1] (se) | consensus above previous guidance | n |
+|---|---|---|---|---|---|---|
+| 1 | -0.10 | 19% | 34% | +0.20% (0.20) | 42% | 716 |
+| 2 | 0.13 | 29% | 26% | +0.07% (0.23) | 49% | 564 |
+| 3 | 0.24 | 41% | 22% | +0.16% (0.23) | 54% | 599 |
+| 4 | 0.35 | 49% | 17% | -0.08% (0.19) | 68% | 866 |
+| 5 | 0.54 | 66% | 11% | -0.29% (0.14) | 77% | 1,698 |
+
+What it means:
+
+* **The market prices the forecastable part of guidance.** Prices move with the surprise in a revision (about +1.95
+  percentage points per unit of direction) and not with what public information predicted. The same holds for beats
+  (section 6): the habit that makes a revision predictable is public, and the price already reflects it.
+* **More than priced, possibly.** The share anticipated is above 100% in every specification. If the market expected
+  k times the model's predictable direction, the reaction would be b (d - k E[d]) = b u + b (1 - k) E[d], so
+  k = 1 - b_e / b_u, about 1.4. Companies expected to raise go into the announcement with a higher bar than the model
+  sets; with the quarter's own surprises held fixed, they earn even less (-1.35). This is a reading, not a test:
+  compensation for risk or other news correlated with E[d] would give the same sign.
+* **Analysts lean the same way.** The consensus at the announcement already sits above the previous guidance for 77%
+  of the top quintile and 42% of the bottom one (rank correlation of the implied revision with E[d] 0.27; median
+  implied revision -1.7 to +2.2 bp of the share price from bottom to top quintile).
+* **Not worth trading.** Going long the top quintile and short the bottom one against the S&P 500 over the two
+  reaction days (descriptive, not a hypothesis): 2,414 trades, net Sharpe -0.70 (Newey-West t -1.85), gross Sharpe
+  -0.57, mean round-trip cost 0.069%. Both legs lost: the longs returned -0.31% and the shorted stocks +0.19%.
+* **No drift either** (exploratory): CAR[+2,+61] on the same two parts, n 4,241: b_e +0.46 [-1.22, +2.04], b_u -0.10
+  [-0.64, +0.45]. Neither part predicts the next three months.
+* **Context** (exploratory): mean CAR[0,+1] was -2.53% after a cut (n 849), -0.11% after a maintain (1,513) and +0.97%
+  after a raise (2,081).
+
+## 11. Outcome-only extension: 2026 announcements
 
 January-August 2026 announcements by companies in the S&P 500 at the end of 2025 (CRSP membership ends there and is
 carried forward). No model or choice ever saw these quarters. Outcome scores only (no CRSP returns or prices, so no
@@ -283,7 +359,7 @@ Revenue-surprise distributions: CRPS S0 0.0279, S1 0.0264, **S2 0.0238**, with S
 rates reached new highs (79% for EPS) and calibration errors widened (B4 ECE 0.045 for EPS beats), the familiar cost
 of a drifting base rate.
 
-## 11. Deviations, failures and what is not done
+## 12. Deviations, failures and what is not done
 
 * **Data fixes after pre-registration** (no effect on 2004-2025): the 2026 extension needed CRSP membership and the
   CRSP-I/B/E/S link carried forward past 2025-12-31 (both end there); the 2004-2025 panel is byte-for-byte the same
@@ -300,6 +376,12 @@ of a drifting base rate.
   `eebe329` while it ran; the only source edit in between was a docstring. The results file records the later head
   `68cba33`, which changed only package metadata. The proportional-odds check (`scripts/guidance_exploratory.py`) was
   written after the results and is exploratory.
+* **Section J (pricing of revisions)**: the code was committed (`b97d362`) after the addendum (`e832388`) and before
+  the single run. Before committing, the code path was checked on placebo returns (every CAR replaced by random
+  noise), which shows no result. Added after the run, not pre-registered: week- and company-clustered standard errors
+  for b_e (p 0.043 and 0.014) as a check on the bootstrap, and the median of the analysts' implied revision next to its
+  pre-registered mean. The mean is meaningless here: three of 4,308 test-period updates imply a revision of more than
+  50% of the share price (the largest 958 times the price), where guidance and consensus are on different bases.
 * **Known biases**: current (not point-in-time) GICS sectors in B4's sector effects; I/B/E/S announcement times;
   monthly rather than final consensus. Costs ignore the index hedge.
 * **What would change the conclusions**: a forecast that uses information *not* already public at the origin

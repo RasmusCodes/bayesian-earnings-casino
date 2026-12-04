@@ -111,7 +111,8 @@
           I/B/E/S consensus and CRSP returns, whether Bayesian models predict <i>outcomes</i> (beat or miss, size of surprise) better than
           simple baselines, how prices <i>react</i> to surprises, and whether any of it improves trading decisions. Every hypothesis was
           pre-registered (commit <code>${h(R.preregistration_commit || "")}</code>) before the validation and test years were touched${R.preregistration_addendum_commit ?
-          `; the guidance-revision hypotheses HG1-HG2 in an addendum (<code>${h(R.preregistration_addendum_commit)}</code>) before any revision model was fitted` : ""}.</p>
+          `; the guidance-revision hypotheses HG1-HG2 in an addendum (<code>${h(R.preregistration_addendum_commit)}</code>) before any revision model was fitted` : ""}${R.preregistration_addendum2_commit ?
+          `; and HJ1-HJ2, whether the predictable part of a revision is already priced, in a second addendum (<code>${h(R.preregistration_addendum2_commit)}</code>) before any return was examined` : ""}.</p>
           <p class="bec-note">Outcome forecasts and price reactions are modelled separately on purpose: knowing the result is not the same as
           knowing how the market will take it.</p>`)}
         ${card("Headline results", "test period 2019-2025, out of sample", `<div class="bec-stats">
@@ -506,8 +507,8 @@
         ${card("Eight schools: exact answer vs samplers", "half-Cauchy(5) prior on tau; Gibbs uses the uniform prior (exact value shown)", `
           <p class="bec-note">Exact grid posterior: mu ${num((sc.exact_grid || {}).mu_mean, 2)}, mean tau ${num((sc.exact_grid || {}).tau_mean, 2)}.</p>
           <table class="bec-table"><thead><tr><th>Sampler</th><th>mean mu</th><th>mean tau</th><th>R-hat (tau)</th><th>ESS bulk</th><th>ESS / s</th><th>divergences</th></tr></thead><tbody>${rowsS}</tbody></table>`)}
-        ${card("Beat model (EPS, 2004-2014 training data)", "our HMC vs NumPyro NUTS vs Laplace", `<div class="bec-plot" id="lab-beta"></div>
-          <p class="bec-note">${bl.hmc ? `Our HMC: ${num(bl.hmc.seconds, 1)} s, min ESS ${num(bl.hmc.min_ess_beta, 0)} for the slopes, max R-hat ${num(bl.hmc.max_rhat, 3)} (4 chains x 1,000 draws, ${bl.hmc.n.toLocaleString()} events).` : ""}
+        ${card("Beat model (EPS, 2004-2014 training data)", "own HMC vs NumPyro NUTS vs Laplace", `<div class="bec-plot" id="lab-beta"></div>
+          <p class="bec-note">${bl.hmc ? `Own HMC: ${num(bl.hmc.seconds, 1)} s, min ESS ${num(bl.hmc.min_ess_beta, 0)} for the slopes, max R-hat ${num(bl.hmc.max_rhat, 3)} (4 chains x 1,000 draws, ${bl.hmc.n.toLocaleString()} events).` : ""}
           ${bl.numpyro_nuts ? ` NumPyro NUTS: ${num(bl.numpyro_nuts.seconds, 1)} s including compilation, min ESS ${num(bl.numpyro_nuts.min_ess_beta, 0)}.` : ""}</p>`)}
       </div>`;
     const canvas = p.querySelector("#lab-c");
@@ -584,7 +585,7 @@
     resetLab();
     if (bl.hmc) {
       const f = bl.hmc.features || [];
-      const series = [["our HMC", bl.hmc, C.color(1)], ["NumPyro NUTS", bl.numpyro_nuts, C.color(2)], ["Laplace (no sector effects)", bl.laplace_no_sector_effects, C.color(3)]].filter(s => s[1]);
+      const series = [["own HMC", bl.hmc, C.color(1)], ["NumPyro NUTS", bl.numpyro_nuts, C.color(2)], ["Laplace (no sector effects)", bl.laplace_no_sector_effects, C.color(3)]].filter(s => s[1]);
       C.vbars(p.querySelector("#lab-beta"), { cats: f.map(x => x.replace("_", " ")), series: series.map(([n, v, col]) => ({ name: n, values: v.beta_mean, color: col })), yfmt: v => v.toFixed(2), height: 240, ymin: -0.3 });
     }
   }
@@ -651,6 +652,48 @@
           </tbody></table><p class="bec-note">Test years, descriptive: the company's previous update vs this one.</p>` : ""}</section>
     </div>`;
   }
+  const GPL = { main: "pre-registered: G5, CAR[0,+1] winsorised", car_m1_1: "CAR[-1,+1]", unwinsorised: "unwinsorised CAR[0,+1]",
+                own_news_controls: "+ the quarter's EPS and revenue surprises", G2_own_record_only: "E[d] from G2 (own record only)",
+                G4_ordered_logit: "E[d] from G4 (ordered logit)", validation_2015_2018: "validation years 2015-2018" };
+  function pricingHTML(gp) {
+    const m = gp.main, hy = gp.hypotheses || {}, rob = gp.robustness || {}, de = gp.descriptive || {};
+    if (!m) return "";
+    const qt = (de.quintiles || {}).test || [], tr = de.trading_rule || {};
+    const ci = (x, d) => `${num(x.estimate, d)} <span class="bec-note">[${num(x.lo, d)}, ${num(x.hi, d)}]</span>`;
+    const specs = [["main", m], ...Object.entries(rob).filter(([k]) => GPL[k])];
+    const robs = specs.slice(1).map(([, r]) => r.b_e);
+    const nZero = robs.filter(b => b.lo < 0 && b.hi > 0).length, nNeg = robs.filter(b => b.estimate < 0).length;
+    const hrow = (id, x) => x ? `<li><b>${id}</b> ${h(x.claim)}: ${num(x.estimate, 3)} [${num(x.lo, 3)}, ${num(x.hi, 3)}] pp,
+      Holm p ${x.p_holm < 0.001 ? "&lt; 0.001" : num(x.p_holm, 3)} - ${verdict(x.supported)}</li>` : "";
+    const top = qt[qt.length - 1], bot = qt[0];
+    return `<div class="bec-grid bec-grid--even">
+      ${card("Is the predictable part of a revision priced? (section J)", `second addendum; CAR in percentage points per unit of direction; ${m.n.toLocaleString()} test-period updates`, `
+        <p class="bec-note">CAR = a + b<sub>e</sub> E[d] + b<sub>u</sub> (d - E[d]), with d = -1 / 0 / +1 for lower / maintain / raise and
+        E[d] = P(raise) - P(lower) from the forecast made three days before. If the market already knows the predictable part, b<sub>e</sub> = 0;
+        if it ignored it, b<sub>e</sub> = b<sub>u</sub>. Share anticipated = 1 - b<sub>e</sub> / b<sub>u</sub>.</p>
+        <table class="bec-table"><thead><tr><th>Specification</th><th>b<sub>e</sub> predictable</th><th>b<sub>u</sub> surprise</th><th>anticipated</th></tr></thead><tbody>
+        ${specs.map(([k, r]) => `<tr><td>${k === "main" ? "<b>" + GPL[k] + "</b>" : GPL[k]} <span class="bec-note">n ${r.n.toLocaleString()}</span></td>
+          <td class="num">${ci(r.b_e, 3)}</td><td class="num">${ci(r.b_u, 2)}</td><td class="num">${pct(r.anticipated.estimate, 0)}</td></tr>`).join("")}
+        </tbody></table><ul class="bec-list">${hrow("HJ1", hy.HJ1)}${hrow("HJ2", hy.HJ2)}</ul>
+        <p class="bec-note">Prices react to the surprise in a revision (${num(m.b_u.estimate, 2)} pp of CAR per unit) and not to the part that
+        could be forecast: its coefficient is ${m.b_e.estimate < 0 ? "negative" : "positive"} (${num(m.b_e.estimate, 2)}), so the share anticipated is
+        ${pct(m.anticipated.estimate, 0)}${m.anticipated.estimate > 1 ? ", more than all of it: a predictable raise disappoints a little" : ""}.
+        HJ1 ${hy.HJ1 && hy.HJ1.supported ? (hy.HJ1.p_holm > 0.01 ? "holds, but only at the margin" : "holds") : "does not hold"}:
+        ${nNeg} of ${robs.length} robustness checks keep the sign of b<sub>e</sub> and ${nZero} put zero inside its interval.
+        ${top && bot ? `Analysts already lean the same way: the consensus at the announcement sits above the previous guidance for
+        ${pct(top.implied_rev_share_up, 0)} of the companies in the top quintile and ${pct(bot.implied_rev_share_up, 0)} in the bottom one.` : ""}</p>`)}
+      <section class="bec-card"><div class="bec-card__head"><h3>Announcement return by expected direction</h3><span class="bec-note">test years; quintiles of E[d], cutoffs from the validation years</span></div>
+        <div class="bec-plot" id="hist-pricing"></div>
+        <table class="bec-table"><thead><tr><th>Quintile</th><th>E[d]</th><th>raised</th><th>lowered</th><th>CAR[0,+1]</th><th>consensus above prior guidance</th><th>n</th></tr></thead><tbody>
+        ${qt.map(r => `<tr><td>${r.quintile}</td><td class="num">${num(r.mean_expected_direction, 2)}</td><td class="num">${pct(r.share_raise, 0)}</td>
+          <td class="num">${pct(r.share_lower, 0)}</td><td class="num">${num(r.mean_car, 2)}% <span class="bec-note">&plusmn; ${num(r.se_car, 2)}</span></td>
+          <td class="num">${pct(r.implied_rev_share_up, 0)}</td><td class="num">${r.n.toLocaleString()}</td></tr>`).join("")}
+        </tbody></table>
+        <p class="bec-note">Long the top quintile and short the bottom one against the S&amp;P 500 over the two reaction days (descriptive, not a hypothesis):
+        ${(tr.n_trades || 0).toLocaleString()} trades, net Sharpe ${num(tr.sharpe_net, 2)} (Newey-West t ${num(tr.nw_t, 2)}), mean cost
+        ${num(tr.mean_cost_pct, 3)}% per round trip.</p></section>
+    </div>`;
+  }
   function history(p) {
     const beat = R.beat || {}, sr = R.surprise || {}, rx = R.reaction, dc = R.decision;
     const years = (beat.eps_beat || {}).by_year || [];
@@ -683,6 +726,7 @@
         safe-harbour text. Tone is almost uncorrelated with the surprises (${num(R.tone.corr_tone_eps_surprise, 2)}) but adds nothing out of sample
         (log-score gain ${num(R.tone.log_score_gain_tone.estimate, 4)} [${num(R.tone.log_score_gain_tone.lo, 4)}, ${num(R.tone.log_score_gain_tone.hi, 4)}]).</p>`) : ""}
       ${R.guidance ? guidanceHTML(R.guidance) : ""}
+      ${R.guidance_pricing ? pricingHTML(R.guidance_pricing) : ""}
       ${dc ? card("Decision test", "", `<table class="bec-table"><thead><tr><th>Strategy</th><th>trades</th><th>net Sharpe</th><th>Newey-West t</th><th>hit rate</th><th>mean net / trade</th></tr></thead><tbody>
         ${Object.entries(dc.strategies).map(([k, v]) => `<tr><td>${{ F0: "F0 long every announcer", F1: "F1 point forecast", F2: "F2 probabilistic, quarter-Kelly" }[k]}</td><td class="num">${v.n_trades}</td><td class="num">${num(v.sharpe_net, 2)}</td><td class="num">${num(v.nw_t, 2)}</td><td class="num">${pct(v.hit_rate)}</td><td class="num">${(v.mean_event_net * 1e4).toFixed(1)} bp</td></tr>`).join("")}
         </tbody></table><p class="bec-note">Round-trip cost: 2 x (quoted half-spread + 2 bp), mean ${(dc.mean_cost * 1e4).toFixed(1)} bp. Correlation between expected and realised returns: ${num(dc.expected_vs_realised.corr_exp_ret_car, 3)}.</p>`) : ""}`;
@@ -713,6 +757,11 @@
         { name: "maintain", x: gy.map(r => r.year), y: gy.map(r => r.share_maintain), color: "var(--bec-muted-ink)" },
         { name: "lower", x: gy.map(r => r.year), y: gy.map(r => r.share_lower), color: C.color(8) }],
         xfmt: v => String(Math.round(v)), yfmt: v => pct(v, 0), height: 220 });
+    }
+    if (R.guidance_pricing && p.querySelector("#hist-pricing")) {
+      const qt = ((R.guidance_pricing.descriptive || {}).quintiles || {}).test || [];
+      C.vbars(p.querySelector("#hist-pricing"), { cats: qt.map(r => "Q" + r.quintile + " (E[d] " + num(r.mean_expected_direction, 2) + ")"), series: [
+        { name: "mean CAR[0,+1]", values: qt.map(r => r.mean_car / 100), color: C.color(1) }], yfmt: v => pct(v, 2), height: 200 });
     }
     if (dc) {
       const cum = dc.cumulative;

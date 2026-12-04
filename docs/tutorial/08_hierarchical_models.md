@@ -31,7 +31,7 @@ $$\theta_j \mid \mu, \tau, y \sim N\Big(\frac{y_j/s_j^2 + \mu/\tau^2}{1/s_j^2 + 
 a precision-weighted compromise. The **shrinkage factor** $B_j = s_j^2/(s_j^2+\tau^2)$ is the weight on the
 population mean: noisy groups shrink more.
 
-`normal_grid_posterior` is the answer key: `test_hmc_and_gibbs_match_exact_eight_schools` requires our HMC and our
+`normal_grid_posterior` is the answer key: `test_hmc_and_gibbs_match_exact_eight_schools` requires this project's HMC and
 Gibbs sampler to match its $\mu$, median $\tau$ and every $E[\theta_j \mid y]$.
 
 **Empirical Bayes** maximises $p(y \mid \mu, \tau)$ instead of integrating. For eight schools the maximum is at

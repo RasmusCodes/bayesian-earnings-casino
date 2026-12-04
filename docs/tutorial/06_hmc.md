@@ -24,7 +24,7 @@ volume** in $(\theta, p)$ space (Liouville: the flow is divergence-free), and th
 the momentum and run back). Volume preservation means no Jacobian term in the acceptance ratio; reversibility gives
 detailed balance.
 
-**Leapfrog.** We cannot solve the equations exactly. The leapfrog (Störmer-Verlet) integrator
+**Leapfrog.** The equations cannot be solved exactly. The leapfrog (Störmer-Verlet) integrator
 
 $$p \leftarrow p + \tfrac\varepsilon2\nabla\log\pi(\theta),\qquad \theta \leftarrow \theta + \varepsilon M^{-1}p,\qquad p \leftarrow p + \tfrac\varepsilon2\nabla\log\pi(\theta)$$
 
@@ -65,7 +65,7 @@ to $10^{-5}$.
 NumPyro's NUTS (`bec.inference.compare_libs`) chooses the path length itself by building a binary tree of leapfrog
 steps until the trajectory starts to turn back (the No-U-Turn criterion) and samples a point along it with
 multinomial weights. On the eight-schools model and on the beat-probability regression the posterior summaries agree
-with our static-path HMC; the sampler comparison report gives R-hat, effective sample size per second and
+with this project's static-path HMC; the sampler comparison report gives R-hat, effective sample size per second and
 divergences for both (results/samplers/sampler_comparison.json, shown in the terminal's MCMC lab).
 
 ![Gibbs versus HMC](../figures/04_gibbs_vs_hmc.png)

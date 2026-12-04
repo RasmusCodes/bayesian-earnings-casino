@@ -30,8 +30,11 @@ NumPyro).
 | H9 | Probabilistic beats point-forecast trading | **not supported**: Sharpe difference +0.31 [-0.18, 0.77] |
 | HG1 | Hierarchical Dirichlet-multinomial beats the pooled mix (guidance revisions: lower / maintain / raise, log loss) | **supported**: 0.9941 vs 1.0435, -0.049 [-0.055, -0.044] |
 | HG2 | Bayesian ordered logit with features (HMC) beats that hierarchy | **supported**: 0.9810 vs 0.9941, -0.013 [-0.023, -0.003] |
+| HJ1 | The predictable part of a guidance revision still moves the announcement return (two-sided) | **supported, barely, in the "over-anticipated" direction**: -0.79 pp per unit [-1.58, -0.003] |
+| HJ2 | Prices react less to the predictable part of a revision than to its surprise | **supported**: -2.74 pp [-3.60, -1.93] |
 
-HG1-HG2 come from an addendum pre-registered before any guidance-revision model was fitted.
+HG1-HG2 come from an addendum pre-registered before any guidance-revision model was fitted; HJ1-HJ2 from a second
+addendum committed before any return was related to a revision.
 
 What it means:
 
@@ -51,6 +54,12 @@ What it means:
   ordered structure gave the best model (multinomial logit 0.958 vs ordered logit 0.981): a company's habit and its
   beat record make raises likelier without making cuts rarer, which one slope along lower < maintain < raise cannot
   express.
+* **The predictable part of a revision is priced, if anything more than priced.** Splitting each revision into what
+  the model forecast three days earlier and the surprise, the announcement return moves with the surprise (+1.95
+  percentage points per unit of direction) and not with the forecastable part (-0.79, interval -1.58 to -0.003): the
+  market anticipated about 140% of it. Analysts' consensus already sits above the previous guidance for 77% of the
+  likeliest raisers. Buying the likeliest raisers and shorting the likeliest cutters lost money (net Sharpe -0.70).
+  The negative sign is fragile: three of six robustness checks put zero inside the interval.
 * **Management tone adds nothing measurable.** Loughran-McDonald tone of 3,170 semiconductor earnings releases, matched
   to 1,458 announcements: +36 bp per standard deviation over the full sample (interval -1 to +78 bp), no out-of-sample
   gain once the numbers and guidance are known (exploratory).
@@ -61,8 +70,8 @@ What it means:
 
 Full write-up: [`reports/RESEARCH_REPORT.md`](reports/RESEARCH_REPORT.md). Pre-registration:
 [`reports/PREREGISTRATION.md`](reports/PREREGISTRATION.md) (committed as `47a3ac9` before any model saw 2015-2025)
-and its guidance-revision addendum [`reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md`](reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md)
-(`286ea64`).
+and its two addenda: guidance revisions [`reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md`](reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md)
+(`286ea64`) and their pricing [`reports/PREREGISTRATION_ADDENDUM_PRICING.md`](reports/PREREGISTRATION_ADDENDUM_PRICING.md) (`e832388`).
 
 ## Company templates
 
@@ -79,7 +88,7 @@ with a 5-line YAML file (`templates/companies/_TEMPLATE.yaml`).
 ```bash
 python -m venv .venv && .venv/Scripts/activate      # Windows; source .venv/bin/activate elsewhere
 pip install -r requirements.txt && pip install --no-deps -e .
-pytest                                              # 53 tests, synthetic and public data only
+pytest                                              # 58 tests, synthetic and public data only
 bec synthetic-demo                                  # research models on a panel with known answers
 bec simulate NFLX --expect revenue=13442 eps_gaap=0.67
 bec beta 9.9 4.1 --record 7/10                      # conjugate beat-rate update
@@ -88,8 +97,8 @@ python -m http.server 8881 --directory web          # the terminal, offline
 ```
 
 Rebuilding the research needs your own WRDS account (`pip install -r requirements-wrds.txt`):
-`scripts/pull_wrds.py` -> `build_panel.py` -> `run_research.py all` (then `guidance`; `drivers` and `tone` are the
-exploratory sections) -> `build_priors.py` -> `build_templates.py` ->
+`scripts/pull_wrds.py` -> `build_panel.py` -> `run_research.py all` (then `guidance` and `pricing`; `drivers` and
+`tone` are the exploratory sections) -> `build_priors.py` -> `build_templates.py` ->
 `export_web.py` -> `make_parity_cases.py`. Everything is seeded and resumable; `docs/DATA.md` documents every rule.
 
 ## What is in the repository
@@ -98,7 +107,7 @@ exploratory sections) -> `build_priors.py` -> `build_templates.py` ->
 |---|---|
 | `src/bec/inference/` | conjugate models, intervals, Monte Carlo and copulas, Metropolis-Hastings, Gibbs (incl. hierarchical Student-t), HMC, gradients, diagnostics, hierarchical grids, regression, WAIC / PSIS-LOO, NumPyro / ArviZ comparisons |
 | `src/bec/forecast/` | accounting identities, Bayesian driver models, scenario engine, sensitivity, valuation |
-| `src/bec/research/`, `src/bec/reaction/` | beat models B0-B5, surprise models S0-S2, guidance-revision models G0-G5, reaction models R0-R2, decision test F0-F2, scoring rules and bootstrap |
+| `src/bec/research/`, `src/bec/reaction/` | beat models B0-B5, surprise models S0-S2, guidance-revision models G0-G5 and their pricing test, reaction models R0-R2, decision test F0-F2, scoring rules and bootstrap |
 | `src/bec/data/` | WRDS provider (optional), point-in-time panel, SEC XBRL loader, Compustat priors, CSV import, synthetic panels |
 | `src/bec/export/`, `src/bec/api/`, `src/bec/cli.py` | provenance-stamped JSON/CSV, FastAPI service, command line |
 | `web/` | the research terminal (plain JavaScript engine + SVG charts; parity-tested against Python) |
