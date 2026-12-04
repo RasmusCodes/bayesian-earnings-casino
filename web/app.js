@@ -586,7 +586,7 @@
     if (bl.hmc) {
       const f = bl.hmc.features || [];
       const series = [["own HMC", bl.hmc, C.color(1)], ["NumPyro NUTS", bl.numpyro_nuts, C.color(2)], ["Laplace (no sector effects)", bl.laplace_no_sector_effects, C.color(3)]].filter(s => s[1]);
-      C.vbars(p.querySelector("#lab-beta"), { cats: f.map(x => x.replace("_", " ")), series: series.map(([n, v, col]) => ({ name: n, values: v.beta_mean, color: col })), yfmt: v => v.toFixed(2), height: 240, ymin: -0.3 });
+      C.vbars(p.querySelector("#lab-beta"), { cats: f.map(x => x.replace(/_/g, " ")), series: series.map(([n, v, col]) => ({ name: n, values: v.beta_mean, color: col })), yfmt: v => v.toFixed(2), height: 240, ymin: -0.3 });
     }
   }
 
@@ -682,7 +682,7 @@
         ${nNeg} of ${robs.length} robustness checks keep the sign of b<sub>e</sub> and ${nZero} put zero inside its interval.
         ${top && bot ? `Analysts already lean the same way: the consensus at the announcement sits above the previous guidance for
         ${pct(top.implied_rev_share_up, 0)} of the companies in the top quintile and ${pct(bot.implied_rev_share_up, 0)} in the bottom one.` : ""}</p>`)}
-      <section class="bec-card"><div class="bec-card__head"><h3>Announcement return by expected direction</h3><span class="bec-note">test years; quintiles of E[d], cutoffs from the validation years</span></div>
+      <section class="bec-card"><div class="bec-card__head"><h3>Announcement return by expected direction</h3><span class="bec-note">test years; quintiles of E[d] from lowest (Q1) to highest (Q5), cutoffs from the validation years</span></div>
         <div class="bec-plot" id="hist-pricing"></div>
         <table class="bec-table"><thead><tr><th>Quintile</th><th>E[d]</th><th>raised</th><th>lowered</th><th>CAR[0,+1]</th><th>consensus above prior guidance</th><th>n</th></tr></thead><tbody>
         ${qt.map(r => `<tr><td>${r.quintile}</td><td class="num">${num(r.mean_expected_direction, 2)}</td><td class="num">${pct(r.share_raise, 0)}</td>
@@ -760,7 +760,7 @@
     }
     if (R.guidance_pricing && p.querySelector("#hist-pricing")) {
       const qt = ((R.guidance_pricing.descriptive || {}).quintiles || {}).test || [];
-      C.vbars(p.querySelector("#hist-pricing"), { cats: qt.map(r => "Q" + r.quintile + " (E[d] " + num(r.mean_expected_direction, 2) + ")"), series: [
+      C.vbars(p.querySelector("#hist-pricing"), { cats: qt.map(r => "Q" + r.quintile), series: [
         { name: "mean CAR[0,+1]", values: qt.map(r => r.mean_car / 100), color: C.color(1) }], yfmt: v => pct(v, 2), height: 200 });
     }
     if (dc) {

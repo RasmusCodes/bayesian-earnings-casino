@@ -45,7 +45,8 @@
       const t = el("text", { x: m.l - 6, y: y + 4, "text-anchor": "end", class: "bec-tick" }, g);
       t.textContent = (opts.yfmt || String)(v);
     });
-    (opts.xticks || niceTicks(xs.lo, xs.hi, opts.nx || 5)).forEach(v => {
+    // at most one tick per 56 px, so labels do not collide on narrow screens
+    (opts.xticks || niceTicks(xs.lo, xs.hi, Math.max(2, Math.min(opts.nx || 5, Math.floor(iw / 56))))).forEach(v => {
       const x = m.l + (v - xs.lo) / (xs.hi - xs.lo) * iw;
       if (x < m.l - 0.5 || x > m.l + iw + 0.5) return;
       el("line", { x1: x, x2: x, y1: m.t + ih, y2: m.t + ih + 4, class: "bec-axis" }, g);
@@ -214,9 +215,11 @@
     const { svg, m, iw, ih } = f;
     const gw = iw / o.cats.length, k = o.series.length, bw = Math.min(22, (gw - 6) / k);
     const Y = v => m.t + ih - (v - ys.lo) / (ys.hi - ys.lo) * ih;
+    const ticks = [];
     o.cats.forEach((c, i) => {
       const t = el("text", { x: m.l + (i + 0.5) * gw, y: m.t + ih + 16, "text-anchor": "middle", class: "bec-tick" }, svg);
       t.textContent = c;
+      ticks.push(t);
       o.series.forEach((s, j) => {
         const v = s.values[i];
         if (!Number.isFinite(v)) return;
@@ -228,6 +231,20 @@
         hit.addEventListener("mouseleave", () => hideTip(f));
       });
     });
+    // category labels wider than their slot (narrow screens): every other one on a second line, or, if even that
+    // does not fit, all of them at -45 degrees with the chart made taller to hold them
+    const widest = Math.max(0, ...ticks.map(t => t.getComputedTextLength()));
+    if (widest > 2 * gw - 4) {
+      const y = m.t + ih + 12, extra = Math.ceil(widest * 0.71) + 16 - m.b;
+      ticks.forEach(t => {
+        t.setAttribute("y", y);
+        t.setAttribute("text-anchor", "end");
+        t.setAttribute("transform", `rotate(-45 ${t.getAttribute("x")} ${y})`);
+      });
+      if (extra > 0) { svg.setAttribute("viewBox", `0 0 ${f.W} ${f.H + extra}`); svg.setAttribute("height", f.H + extra); }
+    } else if (widest > gw - 4) {
+      ticks.forEach((t, i) => { if (i % 2) t.setAttribute("y", m.t + ih + 28); });
+    }
     if (k > 1) legend(host, o.series.map((s, j) => ({ name: s.name, color: s.color || color(j + 1) })));
   }
 
