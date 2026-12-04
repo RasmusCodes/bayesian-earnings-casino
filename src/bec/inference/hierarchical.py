@@ -252,3 +252,34 @@ def beta_binomial_empirical_bayes(k, n) -> dict[str, float]:
     total = float(np.exp(best.x[1]))
     alpha = total * float(special.expit(best.x[0]))
     return {"alpha": alpha, "beta": total - alpha, "mean": alpha / total, "concentration": total}
+
+
+# ------------------------------------------------------------------------------------- Dirichlet-multinomial
+def dirichlet_multinomial_log_marginal(counts: np.ndarray, alpha: np.ndarray) -> float:
+    r"""Sum over groups of :math:`\log p(c_i \mid \alpha) = \log\Gamma(A) - \log\Gamma(A + n_i) + \sum_k[\log\Gamma(\alpha_k + c_{ik}) - \log\Gamma(\alpha_k)]`
+    (sequence probability, no multinomial coefficient - constant in alpha). Counts may be fractional (discounting)."""
+    c = np.asarray(counts, dtype=float)
+    a = np.asarray(alpha, dtype=float)
+    A = a.sum()
+    n = c.sum(axis=1)
+    return float(np.sum(special.gammaln(A) - special.gammaln(A + n))
+                 + np.sum(special.gammaln(a[None, :] + c) - special.gammaln(a[None, :])))
+
+
+def dirichlet_multinomial_empirical_bayes(counts: np.ndarray) -> dict:
+    r"""Type-II maximum likelihood of the population Dirichlet :math:`\alpha` from groups' category counts.
+
+    The K-category generalisation of the beta-binomial hierarchy: each company's category probabilities are drawn
+    from :math:`\mathrm{Dir}(\alpha)`; integrating them out leaves Dirichlet-multinomial likelihoods. Optimised over
+    :math:`\log\alpha` (unconstrained). The mean :math:`\alpha/\sum\alpha` is the population mix; the concentration
+    :math:`\sum\alpha` says how many observations the population prior is worth for a company."""
+    c = np.asarray(counts, dtype=float)
+    p0 = np.clip(c.sum(axis=0) / max(c.sum(), 1e-12), 0.01, 0.99)
+    best = None
+    for conc in (2.0, 8.0, 30.0):
+        r = optimize.minimize(lambda la: -dirichlet_multinomial_log_marginal(c, np.exp(la)), np.log(p0 * conc),
+                              method="L-BFGS-B")
+        if best is None or r.fun < best.fun:
+            best = r
+    a = np.exp(best.x)
+    return {"alpha": a, "mean": a / a.sum(), "concentration": float(a.sum()), "log_marginal": float(-best.fun)}

@@ -249,3 +249,76 @@ def hierarchical_logistic_c(X, y, group, n_groups: int | None = None, beta_sd: f
     logp_grad.unpack = unpack
     logp_grad.dim = p + 2 + G
     return logp_grad
+
+
+def ordered_logit(X, y, n_cat: int = 3, beta_sd: float = 1.0, cut_sd: float = 2.5):
+    r"""Ordered logistic regression for K = 3 ordered outcomes (lower < maintain < raise).
+
+    :math:`P(y \le k) = \sigma(c_k - x^\top\beta)` with cutpoints :math:`c_1 < c_2`, parameterised as
+    :math:`c_2 = c_1 + e^{u}` so HMC works on an unconstrained space. Write :math:`\eta = x^\top\beta`,
+    :math:`a_k = c_k - \eta`, :math:`F_k = \sigma(a_k)`, :math:`\Delta = e^u = a_2 - a_1`:
+
+    * :math:`y = 0`: :math:`\ell = \log F_1 = -\mathrm{softplus}(-a_1)`;
+    * :math:`y = 2`: :math:`\ell = \log(1 - F_2) = -\mathrm{softplus}(a_2)`;
+    * :math:`y = 1`: :math:`F_2 - F_1 = F_1 (1 - F_2)(e^{\Delta} - 1)`, so
+      :math:`\ell = -\mathrm{softplus}(-a_1) - \mathrm{softplus}(a_2) + \log\mathrm{expm1}(\Delta)`.
+
+    The middle form never subtracts two probabilities, so it keeps full precision when both are near 1 (the naive
+    ``log(F2 - F1)`` loses every digit there: both round to 1). Gradients, all without division:
+
+    * :math:`\partial\ell/\partial\eta`: :math:`-(1-F_1)` (y=0), :math:`F_1 + F_2 - 1` (y=1), :math:`F_2` (y=2);
+    * :math:`\partial\ell/\partial c_1 = -\sum_i \partial\ell_i/\partial\eta_i` (moving both cutpoints up is the
+      same as moving :math:`\eta` down);
+    * :math:`\partial\ell/\partial u = \Delta\,[\sum_{y=1} (1/(1-e^{-\Delta}) - F_2) - \sum_{y=2} F_2]`.
+
+    Priors: :math:`\beta_j \sim N(0, \text{beta\_sd}^2)`, :math:`c_1 \sim N(0, \text{cut\_sd}^2)`, :math:`u \sim N(0, 1)`.
+    Parameter vector :math:`(\beta_1..\beta_p, c_1, u)`; ``logp_grad.probs(draws, X)`` gives posterior-mean class
+    probabilities. Numerical guards: :math:`\log\mathrm{expm1}(\Delta)` is evaluated as
+    :math:`\Delta + \log(1 - e^{-\Delta})` (no overflow), and :math:`u` is clamped to [-30, 30] before exponentiating
+    (the prior puts no mass near; early step-size searches can fling HMC there and such proposals are rejected).
+    """
+    if n_cat != 3:
+        raise NotImplementedError("three ordered categories")
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=int)
+    p = X.shape[1]
+    y0, y1, y2 = y == 0, y == 1, y == 2
+    n1 = int(y1.sum())
+
+    def logp_grad(z):
+        beta, c1, u = z[:p], z[p], z[p + 1]
+        delta = np.exp(min(max(u, -30.0), 30.0))
+        log_expm1 = delta + np.log(-np.expm1(-delta))      # log(e^delta - 1) without overflow for large delta
+        eta = X @ beta
+        a1 = c1 - eta
+        a2 = a1 + delta
+        F1 = special.expit(a1)
+        F2 = special.expit(a2)
+        ll = (-np.sum(np.logaddexp(0.0, -a1[y0])) - np.sum(np.logaddexp(0.0, a2[y2]))
+              + np.sum(-np.logaddexp(0.0, -a1[y1]) - np.logaddexp(0.0, a2[y1])) + n1 * log_expm1)
+        d_eta = np.empty_like(eta)
+        d_eta[y0] = -(1.0 - F1[y0])
+        d_eta[y1] = F1[y1] + F2[y1] - 1.0
+        d_eta[y2] = F2[y2]
+        d_u = delta * (n1 / (-np.expm1(-delta)) - np.sum(F2[y1]) - np.sum(F2[y2]))
+        with np.errstate(over="ignore", invalid="ignore"):
+            lp = ll - 0.5 * np.sum(beta ** 2) / beta_sd ** 2 - 0.5 * c1 ** 2 / cut_sd ** 2 - 0.5 * u ** 2
+        g_beta = X.T @ d_eta - beta / beta_sd ** 2
+        g_c1 = -np.sum(d_eta) - c1 / cut_sd ** 2
+        g_u = d_u - u
+        return float(lp), np.concatenate([g_beta, [g_c1, g_u]])
+
+    def probs(draws, Xnew):
+        draws = np.atleast_2d(np.asarray(draws, dtype=float))
+        B, c1 = draws[:, :p], draws[:, p]
+        delta = np.exp(np.minimum(draws[:, p + 1], 30.0))
+        a1 = c1[None, :] - np.asarray(Xnew, dtype=float) @ B.T          # (n, draws)
+        F1 = special.expit(a1)
+        F2 = special.expit(a1 + delta[None, :])
+        P1 = F1 * (1.0 - F2) * np.expm1(delta)[None, :]
+        P = np.stack([F1, P1, 1.0 - F2], axis=-1).mean(axis=1)           # average over posterior draws
+        return P / P.sum(axis=1, keepdims=True)
+
+    logp_grad.probs = probs
+    logp_grad.dim = p + 2
+    return logp_grad

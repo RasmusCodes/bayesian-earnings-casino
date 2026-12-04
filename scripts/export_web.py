@@ -45,7 +45,7 @@ def strip_beat(doc: dict) -> dict:
 
 
 def main() -> None:
-    research = {"preregistration_commit": "47a3ac9", "sections": {}}
+    research = {"preregistration_commit": "47a3ac9", "preregistration_addendum_commit": "286ea64", "sections": {}}
     beat = {}
     for t in ("eps_beat", "rev_beat", "gm_miss", "ebitda_beat"):
         doc = load(f"beat/{t}.json")
@@ -69,6 +69,15 @@ def main() -> None:
         write_json(RES / "beat" / "base_rates_by_year.json", "base_rates_by_year", rates, experiment_id="EXP-A-base-rates",
                    provenance=["ibes"], result_kind="in_sample",
                    extra={"note": "2026 membership carried forward from 2025-12-31 (CRSP membership ends there)"})
+        # yearly shares of full-year EPS guidance updates (section I; aggregates only)
+        from bec.research.guidance_models import CLASSES, revision_sample
+        g = revision_sample(ev)
+        g = g[g.sp500 & (g.anndats.dt.year >= 2004)]
+        shares = [{"year": int(y), "n": int(len(s_)), **{f"share_{c}": float((s_.y == k).mean()) for k, c in enumerate(CLASSES)}}
+                  for y, s_ in g.groupby(g.anndats.dt.year)]
+        write_json(RES / "guidance" / "shares_by_year.json", "guidance_shares_by_year", shares,
+                   experiment_id="EXP-I-shares", provenance=["ibes", "crsp"], result_kind="in_sample",
+                   extra={"note": "S&P 500 members; 2026 membership carried forward from 2025-12-31"})
     br = load("beat/base_rates_by_year.json")
     if br:
         research["base_rates_by_year"] = br["payload"]
@@ -76,7 +85,8 @@ def main() -> None:
     for name, rel in (("reaction", "reaction/reaction.json"), ("decision", "decision/decision.json"),
                       ("drivers", "drivers/drivers_vs_consensus.json"), ("tone", "reaction/tone_study.json"),
                       ("priors_sensitivity", "sensitivity/prior_sensitivity.json"),
-                      ("samplers", "samplers/sampler_comparison.json"), ("driver_priors", "priors/driver_priors.json")):
+                      ("samplers", "samplers/sampler_comparison.json"), ("driver_priors", "priors/driver_priors.json"),
+                      ("guidance", "guidance/guidance_revisions.json"), ("guidance_shares_by_year", "guidance/shares_by_year.json")):
         doc = load(rel)
         if doc:
             research[name] = doc["payload"]
@@ -102,6 +112,9 @@ def main() -> None:
     dh = research.get("decision", {}).get("hypotheses", {})
     add("H8", "F. decisions", dh.get("H8"), "mean_daily_net", "mean daily net return")
     add("H9", "F. decisions", dh.get("H9"), "diff", "Sharpe difference")
+    gh = research.get("guidance", {}).get("hypotheses", {})
+    add("HG1", "I. guidance revisions (addendum)", gh.get("HG1"), "estimate", "log loss difference")
+    add("HG2", "I. guidance revisions (addendum)", gh.get("HG2"), "estimate", "log loss difference")
     research["hypotheses"] = hyps
     # RTS quant terminal SDK format: explicit out-of-sample status, costs, period and verdict per hypothesis
     import datetime as _dt
@@ -112,7 +125,8 @@ def main() -> None:
                     "logged": _dt.datetime.now().isoformat(timespec="seconds"), "oos": oos,
                     "costs": "stated" if hy["id"] in ("H8", "H9") else "not applicable",
                     "result_kind": "historical_backtest" if hy["id"] in ("H8", "H9") else "out_of_sample_forecast",
-                    "period": "2019-2025 test (pre-registered, validation 2015-2018)", "hypothesis": hy["id"],
+                    "period": "2019-2025 test (pre-registered" + (", addendum 286ea64" if hy["id"].startswith("HG") else "")
+                              + ", validation 2015-2018)", "hypothesis": hy["id"],
                     "verdict": "supported" if hy["supported"] else "not supported",
                     "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"})
     (RES / "rts_experiments.json").write_text(json.dumps(_clean(rts), indent=1) + "\n", encoding="utf-8")

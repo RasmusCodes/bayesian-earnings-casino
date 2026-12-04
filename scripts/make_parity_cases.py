@@ -17,7 +17,7 @@ import numpy as np  # noqa: E402
 from scipy import special, stats  # noqa: E402
 
 from bec.forecast.accounting import income_statement  # noqa: E402
-from bec.inference.conjugate import BetaBinomial, NormalKnownVariance  # noqa: E402
+from bec.inference.conjugate import BetaBinomial, DirichletMultinomial, NormalKnownVariance  # noqa: E402
 from bec.inference.montecarlo import nearest_correlation  # noqa: E402
 
 
@@ -44,6 +44,13 @@ def main() -> None:
     cases.append({"fn": "normalUpdate", "args": [13000.0, 400.0, 13442.0, 250.0], "expect": {"mean": nn.mean, "sd": nn.sd}, "tol": 1e-9})
     bb = BetaBinomial(9.9, 4.1).update(7, 10)
     cases.append({"fn": "betaBinomialUpdate", "args": [9.9, 4.1, 7, 10], "expect": {"a": bb.alpha, "b": bb.beta}, "tol": 1e-12})
+    # Dirichlet-multinomial (guidance revisions): predictive and one-sequence evidence, incl. fractional counts
+    for alpha, counts in (((2.1, 4.3, 3.0), (1.0, 5.0, 7.0)), ((0.7, 1.9, 1.4), (2.6, 0.4, 3.3))):
+        dm = DirichletMultinomial(alpha)
+        cases.append({"fn": "dirichletPredictive", "args": [list(alpha), list(counts)],
+                      "expect": dm.update(counts).mean.tolist(), "tol": 1e-12})
+        cases.append({"fn": "dirichletLogMarginal", "args": [list(counts), list(alpha)],
+                      "expect": dm.log_marginal_likelihood(counts, ordered=True), "tol": 1e-10})
     # Monte Carlo parity against the shipped Python template runs
     tpl = json.loads((ROOT / "web" / "data" / "templates.json").read_text(encoding="utf-8"))["payload"]["companies"]
     mc = []

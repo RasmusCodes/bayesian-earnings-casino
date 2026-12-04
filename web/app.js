@@ -313,6 +313,12 @@
 
   // ------------------------------------------------------------------------------------- prior to posterior
   const pp = { a: 9.9, b: 4.1, seq: [] };
+  const gp = { alpha: null, seq: [] };          // guidance-habits widget: Dirichlet prior, clicked revisions (0/1/2)
+  const GLAB = ["lower", "maintain", "raise"];
+  function guidancePopulation() {
+    const g = R.guidance, fits = g && g.g3_hyper;
+    return fits && fits.length ? fits.filter(f => f.year <= 2025).slice(-1)[0] : null;
+  }
   function posterior(p) {
     const c = company();
     const eb = (R.beat || {}).eps_beat;
@@ -343,6 +349,19 @@
         ${card("Hierarchical shrinkage: eight schools", "exact grid posterior (BDA3 5.5)", `<div class="bec-plot" id="bec-shrink"></div>
           <p class="bec-note">Each school's raw estimate (open) is pulled toward the population mean (filled), more so the noisier it is. The same
           mechanism shrinks a company's beat record toward the S&amp;P 500 rate in model B3.</p>`)}
+      </div>
+      <div class="bec-grid bec-grid--even">
+        ${card("Guidance habits (Dirichlet-multinomial)", "click a company's past full-year EPS guidance updates", `
+          <div class="bec-row"><label>Prior lower <input type="number" id="bec-ga0" step="0.1" min="0.05"></label>
+            <label>maintain <input type="number" id="bec-ga1" step="0.1" min="0.05"></label>
+            <label>raise <input type="number" id="bec-ga2" step="0.1" min="0.05"></label></div>
+          <div class="bec-row">${guidancePopulation() ? `<button class="bec-btn bec-btn--ghost" id="bec-gpop">Population prior (S&amp;P 500, ${guidancePopulation().year})</button>` : ""}
+            <button class="bec-btn bec-btn--ghost" id="bec-gflat">Flat prior (1, 1, 1)</button></div>
+          <div class="bec-row"><button class="bec-btn" data-g="0">Lower</button><button class="bec-btn" data-g="1">Maintain</button><button class="bec-btn" data-g="2">Raise</button>
+            <button class="bec-btn bec-btn--ghost" id="bec-gclear">Clear</button><span class="bec-seq" id="bec-gseq"></span></div>
+          <div class="bec-plot" id="bec-g-plot"></div><div id="bec-g-read"></div>`)}
+        ${card("Ordered logit: one score, three outcomes", "model G4: P(y &le; k) = &sigma;(c<sub>k</sub> - x'&beta;)", `<div class="bec-plot" id="bec-ol-plot"></div>
+          <div class="bec-plot" id="bec-ol-coef"></div><div id="bec-ol-read"></div>`)}
       </div>`;
     const drawPP = () => {
       const k = pp.seq.filter(Boolean).length, n = pp.seq.length;
@@ -386,6 +405,50 @@
     };
     ["#bec-nm", "#bec-ns", "#bec-gz", "#bec-gs"].forEach(id => p.querySelector(id).addEventListener("change", drawNN));
     drawNN();
+    // guidance habits: Dirichlet(alpha) prior + clicked revisions -> posterior predictive of the next revision
+    const pop = guidancePopulation();
+    if (!gp.alpha) gp.alpha = pop ? pop.alpha.map(a => +a.toFixed(2)) : [1, 1, 1];
+    const drawG = () => {
+      [0, 1, 2].forEach(k => { p.querySelector(`#bec-ga${k}`).value = gp.alpha[k]; });
+      const cnt = [0, 1, 2].map(k => gp.seq.filter(v => v === k).length), n = gp.seq.length;
+      const A = gp.alpha.reduce((x, y) => x + y, 0);
+      const prior = gp.alpha.map(a => a / A), own = B.dirichletPredictive([1, 1, 1], cnt), post = B.dirichletPredictive(gp.alpha, cnt);
+      C.vbars(p.querySelector("#bec-g-plot"), { cats: GLAB, series: [
+        { name: "prior mix", values: prior, color: "var(--bec-muted-ink)" },
+        { name: "company only, Dir(1,1,1)", values: own, color: C.color(3) },
+        { name: "posterior predictive", values: post, color: C.color(1) }], yfmt: v => pct(v, 0), height: 220 });
+      p.querySelector("#bec-gseq").textContent = gp.seq.map(v => "LMR"[v]).join(" ") || "no updates yet";
+      p.querySelector("#bec-g-read").innerHTML = `<p class="bec-note">${n} earlier updates (${cnt[2]} raised, ${cnt[1]} maintained, ${cnt[0]} lowered).
+        P(next update is a raise) = <b>${pct(post[2])}</b>, a cut = <b>${pct(post[0])}</b>. The prior is worth ${A.toFixed(1)} updates, so the company's
+        own record carries ${pct(n / (n + A), 0)} of the weight. Model G3 does exactly this with discounted counts and a prior fitted to all S&amp;P 500 companies
+        (log evidence of this sequence: ${num(B.dirichletLogMarginal(cnt, gp.alpha), 2)}).</p>`;
+    };
+    p.querySelectorAll("button[data-g]").forEach(b => b.addEventListener("click", () => { gp.seq.push(+b.dataset.g); drawG(); }));
+    p.querySelector("#bec-gclear").addEventListener("click", () => { gp.seq = []; drawG(); });
+    [0, 1, 2].forEach(k => p.querySelector(`#bec-ga${k}`).addEventListener("change", e => { gp.alpha[k] = Math.max(0.05, +e.target.value); drawG(); }));
+    p.querySelector("#bec-gflat").addEventListener("click", () => { gp.alpha = [1, 1, 1]; drawG(); });
+    if (pop) p.querySelector("#bec-gpop").addEventListener("click", () => { gp.alpha = pop.alpha.map(a => +a.toFixed(2)); drawG(); });
+    drawG();
+    // ordered logit: class probabilities along the linear score, with the latest fitted cutpoints and slopes
+    const g4 = R.guidance && R.guidance.g4_fits ? R.guidance.g4_fits : {};
+    const g4y = Object.keys(g4).filter(y => +y <= 2025).sort().slice(-1)[0];
+    const fit = g4y ? g4[g4y] : { cut1_mean: -1.5, cut2_mean: 0.5 };
+    const etas = Array.from({ length: 161 }, (_, i) => -4 + i * 0.05);
+    const sig = x => 1 / (1 + Math.exp(-x));
+    C.line(p.querySelector("#bec-ol-plot"), { series: [
+      { name: "P(lower)", x: etas, y: etas.map(e => sig(fit.cut1_mean - e)), color: C.color(8) },
+      { name: "P(maintain)", x: etas, y: etas.map(e => sig(fit.cut2_mean - e) - sig(fit.cut1_mean - e)), color: "var(--bec-muted-ink)" },
+      { name: "P(raise)", x: etas, y: etas.map(e => 1 - sig(fit.cut2_mean - e)), color: C.color(1) }],
+      xfmt: v => v.toFixed(1), yfmt: v => pct(v, 0), height: 200, xlabel: "linear score x'β (standardised features)" });
+    const FL = { g3_direction: "own habit: P(raise) - P(lower) from G3", beat_rate: "own EPS-beat rate (3y half-life)", rev3m: "3-month consensus revision",
+                 updown: "analyst up/down balance", disp: "forecast dispersion", log_mcap: "log market cap" };
+    if (g4y) {
+      C.hbars(p.querySelector("#bec-ol-coef"), { rows: fit.features.map((f, j) => ({ label: FL[f] || f, value: fit.beta_mean[j],
+        color: fit.beta_mean[j] >= 0 ? "var(--s1)" : "var(--s8)", note: `${fit.beta_mean[j].toFixed(3)} ± ${fit.beta_sd[j].toFixed(3)}` })), fmt: v => v.toFixed(2), labelWidth: 230 });
+      p.querySelector("#bec-ol-read").innerHTML = `<p class="bec-note">Fit at the start of ${g4y} on ${fit.n_train.toLocaleString()} earlier S&amp;P 500 updates (two chains,
+        max R-hat ${num(fit.rhat_max, 3)}, ${fit.divergent} divergences). One score moves probability from "lower" through "maintain" to "raise"; the cutpoints
+        c<sub>1</sub> = ${num(fit.cut1_mean, 2)} and c<sub>2</sub> = ${num(fit.cut2_mean, 2)} set where. Coefficients are per standard deviation of each feature.</p>`;
+    }
     // coefficients
     const rows = [];
     c.driver_order.forEach(nm => {
@@ -553,6 +616,30 @@
   }
 
   // ------------------------------------------------------------------------------------- history & reactions
+  const GML = { G0: "G0 one third each", G1: "G1 pooled S&P 500 mix", G2: "G2 company only", G3: "G3 hierarchical Dirichlet",
+                G4: "G4 ordered logit + HMC", G5: "G5 multinomial logit (sklearn)" };
+  function guidanceHTML(g) {
+    const te = (g.periods || {}).test;
+    if (!te) return "";
+    const ms = Object.keys(te), best = ms.reduce((a, b) => (te[b].log_loss < te[a].log_loss ? b : a));
+    const hy = g.hypotheses || {}, tr = ((g.descriptive || {}).transitions || {}).test;
+    const hrow = (id, x) => x ? `<li><b>${id}</b> ${h(x.claim)}: ${num(x.estimate, 4)} [${num(x.lo, 4)}, ${num(x.hi, 4)}], Holm p ${num(x.p_holm, 3)} - ${verdict(x.supported)}</li>` : "";
+    const sel = m => (g.selection[m] && g.selection[m].chosen && g.selection[m].chosen !== "hmc" && g.selection[m].chosen !== "-") ?
+      ` <span class="bec-note">(${m === "G5" ? "C" : "half-life"} ${g.selection[m].chosen === "None" ? "none" : g.selection[m].chosen})</span>` : "";
+    return `<div class="bec-grid bec-grid--even">
+      ${card("Guidance revisions: lower, maintain or raise? (section I)", `pre-registered addendum; ${te.G0.n.toLocaleString()} test-period updates, 2019-2025`, `
+        <table class="bec-table"><thead><tr><th>Model</th><th>log loss</th><th>Brier</th><th>accuracy</th><th>ECE raise</th><th>ECE lower</th></tr></thead><tbody>
+        ${ms.map(m => `<tr><td>${m === best ? "<b>" + GML[m] + "</b>" : GML[m]}${sel(m)}</td><td class="num">${num(te[m].log_loss, 4)}</td><td class="num">${num(te[m].brier, 4)}</td>
+          <td class="num">${pct(te[m].accuracy)}</td><td class="num">${num(te[m].ece_raise, 3)}</td><td class="num">${num(te[m].ece_lower, 3)}</td></tr>`).join("")}
+        </tbody></table><ul class="bec-list">${hrow("HG1", hy.HG1)}${hrow("HG2", hy.HG2)}</ul>
+        <p class="bec-note" id="hist-guide-note">${g.note ? h(g.note) : ""}</p>`)}
+      <section class="bec-card"><div class="bec-card__head"><h3>How S&amp;P 500 companies update full-year EPS guidance</h3><span class="bec-note">share of updates by year (midpoint change beyond half a cent)</span></div>
+        <div class="bec-plot" id="hist-guide"></div>
+        ${tr ? `<table class="bec-table"><thead><tr><th>After a...</th><th>next: lower</th><th>maintain</th><th>raise</th><th>n</th></tr></thead><tbody>
+          ${GLAB.map(l => { const r = tr.after[l]; return `<tr><td>${l}</td><td class="num">${pct(r.lower)}</td><td class="num">${pct(r.maintain)}</td><td class="num">${pct(r.raise)}</td><td class="num">${r.n}</td></tr>`; }).join("")}
+          </tbody></table><p class="bec-note">Test years, descriptive: the company's previous update vs this one.</p>` : ""}</section>
+    </div>`;
+  }
   function history(p) {
     const beat = R.beat || {}, sr = R.surprise || {}, rx = R.reaction, dc = R.decision;
     const years = (beat.eps_beat || {}).by_year || [];
@@ -584,6 +671,7 @@
         </tbody></table><p class="bec-note">Loughran-McDonald net tone = 100 x (positive - negative words) / words, after removing table rows, contact lines and
         safe-harbour text. Tone is almost uncorrelated with the surprises (${num(R.tone.corr_tone_eps_surprise, 2)}) but adds nothing out of sample
         (log-score gain ${num(R.tone.log_score_gain_tone.estimate, 4)} [${num(R.tone.log_score_gain_tone.lo, 4)}, ${num(R.tone.log_score_gain_tone.hi, 4)}]).</p>`) : ""}
+      ${R.guidance ? guidanceHTML(R.guidance) : ""}
       ${dc ? card("Decision test", "", `<table class="bec-table"><thead><tr><th>Strategy</th><th>trades</th><th>net Sharpe</th><th>Newey-West t</th><th>hit rate</th><th>mean net / trade</th></tr></thead><tbody>
         ${Object.entries(dc.strategies).map(([k, v]) => `<tr><td>${{ F0: "F0 long every announcer", F1: "F1 point forecast", F2: "F2 probabilistic, quarter-Kelly" }[k]}</td><td class="num">${v.n_trades}</td><td class="num">${num(v.sharpe_net, 2)}</td><td class="num">${num(v.nw_t, 2)}</td><td class="num">${pct(v.hit_rate)}</td><td class="num">${(v.mean_event_net * 1e4).toFixed(1)} bp</td></tr>`).join("")}
         </tbody></table><p class="bec-note">Round-trip cost: 2 x (quoted half-spread + 2 bp), mean ${(dc.mean_cost * 1e4).toFixed(1)} bp. Correlation between expected and realised returns: ${num(dc.expected_vs_realised.corr_exp_ret_car, 3)}.</p>`) : ""}`;
@@ -606,6 +694,14 @@
       const rows = rx.coefficients_train.filter(r => lab[r.feature]).map(r => ({ label: lab[r.feature], value: r.std_effect, color: r.std_effect >= 0 ? "var(--s1)" : "var(--s8)",
         note: `coef ${r.mean.toFixed(4)} [${r.lo.toFixed(4)}, ${r.hi.toFixed(4)}]` }));
       C.hbars(p.querySelector("#hist-coef"), { rows, fmt: v => pct(v, 2), labelWidth: 160 });
+    }
+    if (R.guidance && p.querySelector("#hist-guide")) {
+      const gy = R.guidance_shares_by_year || R.guidance.by_year || [];
+      C.line(p.querySelector("#hist-guide"), { series: [
+        { name: "raise", x: gy.map(r => r.year), y: gy.map(r => r.share_raise), color: C.color(1) },
+        { name: "maintain", x: gy.map(r => r.year), y: gy.map(r => r.share_maintain), color: "var(--bec-muted-ink)" },
+        { name: "lower", x: gy.map(r => r.year), y: gy.map(r => r.share_lower), color: C.color(8) }],
+        xfmt: v => String(Math.round(v)), yfmt: v => pct(v, 0), height: 220 });
     }
     if (dc) {
       const cum = dc.cumulative;

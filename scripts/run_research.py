@@ -6,6 +6,7 @@
     python scripts/run_research.py decision      # section F (needs surprise + reaction outputs; H8-H9)
     python scripts/run_research.py sensitivity   # section G (prior sensitivity)
     python scripts/run_research.py samplers      # section H (our HMC/Gibbs vs NumPyro NUTS)
+    python scripts/run_research.py guidance      # section I (guidance revisions, HG1-HG2; addendum)
     python scripts/run_research.py all
 
 Public outputs (aggregates only) go to results/<section>/; per-event predictions (they embed licensed I/B/E/S and
@@ -693,9 +694,147 @@ def section_samplers(ev: pd.DataFrame) -> dict:
     return out
 
 
+# ===================================================================================== I. guidance revisions
+def section_guidance(ev: pd.DataFrame) -> dict:
+    """Pre-registered in reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md (HG1: G3 < G1, HG2: G4 < G3)."""
+    from bec.inference import diagnostics as dg
+    from bec.inference.compare_libs import numpyro_available, nuts_ordered_logit
+    from bec.inference.hmc import run_hmc_chains
+    from bec.inference.models import ordered_logit
+    from bec.research import guidance_models as GM
+    t0 = time.time()
+    PRIV.mkdir(parents=True, exist_ok=True)
+    d = GM.revision_sample(ev)
+    y = d.y.to_numpy()
+    mem = d.sp500.to_numpy()
+    per = period_of(d.anndats)
+    hls = [None, 3.0]
+    counts = {h: GM.company_counts3(d, h) for h in hls}
+    cand: dict[str, dict] = {"G0": {"-": GM.predict_g0(d)}}
+    cand["G1"] = {str(h): GM.predict_g1(d, h, mem) for h in hls}
+    cand["G2"] = {str(h): GM.predict_g2(counts[h]) for h in hls}
+    g3_fits: dict[str, list] = {}
+    cand["G3"] = {}
+    for h in hls:
+        fl: list = []
+        cand["G3"][str(h)] = GM.predict_g3(d, h, counts[h], fits=fl)
+        g3_fits[str(h)] = [f.__dict__ for f in fl]
+    val = mem & (per == "validation")
+
+    def pick(model):
+        scores = {}
+        for k, P in cand[model].items():
+            ok = val & np.all(np.isfinite(P), axis=1)
+            scores[k] = float(M.log_loss_multi(y[ok], P[ok]).mean())
+        return min(scores, key=scores.get), scores
+
+    sel = {m: pick(m) for m in ("G1", "G2", "G3")}
+    X = GM.feature_matrix(ev, d, cand["G3"][sel["G3"][0]])
+    g4_store: dict = {}
+    log(f"guidance: {len(d):,} revisions ({int(mem.sum()):,} S&P member events); G4 HMC fits ...")
+    cand["G4"] = {"hmc": GM.predict_g4(d, X, PRED_YEARS, seed=11, store=g4_store)}
+    cand["G5"] = {str(C): GM.predict_g5(d, X, PRED_YEARS, C) for C in (0.1, 1.0, 10.0)}
+    sel["G4"] = ("hmc", {})
+    sel["G5"] = pick("G5")
+    models = ("G0", "G1", "G2", "G3", "G4", "G5")
+    final = {m: cand[m][sel[m][0]] if m in sel else cand[m]["-"] for m in models}
+    common = mem & np.all(np.stack([np.all(np.isfinite(final[m]), axis=1) for m in models]), axis=0)
+    labels = GM.CLASSES
+    summary = {"target": "fiscal-year EPS guidance revision: lower / maintain / raise (+-$0.005 on the midpoint)",
+               "classes": list(labels), "n_revisions_all_companies": int(len(d)), "n_member_events": int(mem.sum()),
+               "selection": {m: {"chosen": s_[0], "validation_log_loss": s_[1]} for m, s_ in sel.items()},
+               "g3_hyper": g3_fits.get(sel["G3"][0], []), "g4_fits": g4_store, "periods": {}}
+    mk_tr = mem & (per == "train") & (d.anndats.dt.year >= 2004).to_numpy()
+    summary["train_n"] = int(mk_tr.sum())
+    summary["train_shares"] = {lab: float(np.mean(y[mk_tr] == k)) for k, lab in enumerate(labels)}
+    rows = []
+    for pname in ("validation", "test", "extension"):
+        mk = common & (per == pname)
+        if mk.sum() == 0:
+            continue
+        res = {}
+        for m in models:
+            s_ = M.summarize_multiclass(y[mk], final[m][mk], labels)
+            s_["reliability_raise"] = M.reliability_table((y[mk] == 2).astype(float), final[m][mk][:, 2])
+            s_["reliability_lower"] = M.reliability_table((y[mk] == 0).astype(float), final[m][mk][:, 0])
+            res[m] = s_
+            rows.append({"period": pname, "model": m, **{k: v for k, v in s_.items() if not k.startswith("reliability")}})
+        summary["periods"][pname] = res
+    # pre-registered hypotheses (test period)
+    mk = common & (per == "test")
+    wk = weeks(d.anndats[mk])
+    ll = {m: M.log_loss_multi(y[mk], final[m][mk]) for m in models}
+    hg1 = M.block_bootstrap(ll["G3"] - ll["G1"], wk, seed=51)
+    hg2 = M.block_bootstrap(ll["G4"] - ll["G3"], wk, seed=52)
+    holm = M.holm({"HG1": hg1["p_ge_0"], "HG2": hg2["p_ge_0"]})
+    summary["hypotheses"] = {
+        "HG1": {"claim": "test log loss G3 < G1", **hg1, **holm["HG1"],
+                "supported": bool(holm["HG1"]["reject"] and hg1["upper_95"] < 0)},
+        "HG2": {"claim": "test log loss G4 < G3", **hg2, **holm["HG2"],
+                "supported": bool(holm["HG2"]["reject"] and hg2["upper_95"] < 0)},
+    }
+    summary["descriptive"] = {
+        "G5_minus_G4_test": M.block_bootstrap(ll["G5"] - ll["G4"], wk, seed=53),
+        "G2_minus_G3_test": M.block_bootstrap(ll["G2"] - ll["G3"], wk, seed=54),
+        "G4_minus_G1_test": M.block_bootstrap(ll["G4"] - ll["G1"], wk, seed=55),
+        "transitions": {pn: GM.transition_table(d, mem & (per == pn)) for pn in ("train", "test")},
+    }
+    by_year = []
+    for Y in sorted(set(d.anndats.dt.year[common])):
+        mk_y = common & (d.anndats.dt.year.to_numpy() == Y)
+        by_year.append({"year": int(Y), "n": int(mk_y.sum()),
+                        **{f"share_{lab}": float(np.mean(y[mk_y] == k)) for k, lab in enumerate(labels)},
+                        **{m: float(M.log_loss_multi(y[mk_y], final[m][mk_y]).mean()) for m in models}})
+    summary["by_year"] = by_year
+    # library check (in sample): the 2019 G4 training set, this project's HMC vs NumPyro NUTS on the same model
+    Y0 = 2019
+    ok = X.g3_direction.notna().to_numpy()
+    tr = (d.anndats < pd.Timestamp(f"{Y0}-01-01")).to_numpy() & ok & mem
+    Ztr, _ = BM._standardize(X[tr], X[tr])
+    f = ordered_logit(Ztr.to_numpy(), y[tr])
+    tt = time.perf_counter()
+    draws, res_ = run_hmc_chains(f, np.zeros(f.dim), n_chains=4, seed=61, n_draws=1000, n_warmup=1000, path_length=1.5)
+    sec = time.perf_counter() - tt
+    flat = draws.reshape(-1, f.dim)
+    p = Ztr.shape[1]
+    lib = {"year": Y0, "n": int(tr.sum()), "features": list(X.columns),
+           "hmc": {"beta_mean": flat[:, :p].mean(0).tolist(), "beta_sd": flat[:, :p].std(0).tolist(),
+                   "c1_mean": float(flat[:, p].mean()), "u_mean": float(flat[:, p + 1].mean()), "seconds": sec,
+                   "min_ess_bulk": float(min(dg.ess_bulk(draws[:, :, j]) for j in range(f.dim))),
+                   "max_rhat": float(max(dg.rhat(draws[:, :, j]) for j in range(f.dim))),
+                   "divergences": int(sum(r.n_divergent for r in res_))}}
+    if numpyro_available():
+        tt = time.perf_counter()
+        s_, info = nuts_ordered_logit(Ztr.to_numpy(), y[tr], n_warmup=1000, n_draws=1000, n_chains=4, seed=0)
+        sec = time.perf_counter() - tt
+        b = s_["beta"].reshape(-1, p)
+        lib["numpyro_nuts"] = {"beta_mean": b.mean(0).tolist(), "beta_sd": b.std(0).tolist(),
+                               "c1_mean": float(s_["c1"].mean()), "u_mean": float(s_["u"].mean()), "seconds": sec,
+                               "divergences": info["divergences"], "note": "includes JIT compile"}
+        lib["max_abs_diff_beta_in_posterior_sd"] = float(np.max(np.abs(b.mean(0) - flat[:, :p].mean(0)) / b.std(0)))
+    summary["library_check"] = lib
+    write_json(RES / "guidance" / "guidance_revisions.json", "guidance_revision_summary", summary,
+               experiment_id="EXP-I-guidance",
+               config={"half_lives": [None, 3.0], "g5_C": [0.1, 1, 10], "threshold_usd": GM.THRESHOLD,
+                       "g4_features": GM.G4_FEATURES, "val_years": VAL_YEARS, "test_years": TEST_YEARS,
+                       "preregistration": "reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md"}, provenance=PROV_IBES)
+    write_csv(RES / "guidance" / "guidance_metrics.csv", "guidance_metrics", rows, experiment_id="EXP-I-guidance",
+              provenance=PROV_IBES)
+    keep = d[["ticker", "pends", "anndats", "sp500", "y"]].copy()
+    for m in models:
+        for k, lab in enumerate(labels):
+            keep[f"{m}_{lab}"] = final[m][:, k]
+    keep["period"] = per
+    keep.to_parquet(PRIV / "guidance_revisions.parquet", index=False)
+    log(f"guidance: done in {time.time() - t0:.0f}s; test log loss "
+        + ", ".join(f"{m} {summary['periods'].get('test', {}).get(m, {}).get('log_loss', float('nan')):.4f}" for m in models))
+    return summary
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("section", choices=["beat", "surprise", "drivers", "reaction", "tone", "decision", "sensitivity", "samplers", "all"])
+    ap.add_argument("section", choices=["beat", "surprise", "drivers", "reaction", "tone", "decision", "sensitivity", "samplers",
+                                        "guidance", "all"])
     ap.add_argument("--targets", nargs="*", help="beat: eps_beat rev_beat gm_miss ebitda_beat; surprise: rev eps gm")
     a = ap.parse_args()
     ev = load_events()

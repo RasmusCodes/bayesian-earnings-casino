@@ -367,6 +367,19 @@
 
   // ------------------------------------------------------------------------------------- conjugate updates
   function betaBinomialUpdate(a, b, k, nTrials) { return { a: a + k, b: b + nTrials - k }; }
+  // Dirichlet-multinomial (guidance lower / maintain / raise): posterior Dir(alpha + c); next outcome k with
+  // probability (alpha_k + c_k) / (A + n); evidence of one ordered sequence (no multinomial coefficient)
+  function dirichletPredictive(alpha, counts) {
+    const post = alpha.map((a, k) => a + counts[k]);
+    const s = post.reduce((x, y) => x + y, 0);
+    return post.map(v => v / s);
+  }
+  function dirichletLogMarginal(counts, alpha) {
+    const A = alpha.reduce((x, y) => x + y, 0), n = counts.reduce((x, y) => x + y, 0);
+    let v = lgamma(A) - lgamma(A + n);
+    for (let k = 0; k < alpha.length; k++) v += lgamma(alpha[k] + counts[k]) - lgamma(alpha[k]);
+    return v;
+  }
   function normalUpdate(m0, s0, z, noiseSd) {
     const prec = 1 / (s0 * s0) + 1 / (noiseSd * noiseSd);
     const v = 1 / prec;
@@ -456,5 +469,5 @@
   root.BEC = { makeRng, lgamma, betaln, betaPdf, normPdf, normCdf, tPdf, cholesky, choleskyJitter, eigSym,
                nearestCorrelation, quantile, sortedCopy, mean, variance, ranks, pearson, histogram, simulateCompany,
                incomeStatement, summarize, probAbove, sensitivity, valuation, betaBinomialUpdate, normalUpdate,
-               TARGETS, mhStep, hmcStep, essOneChain };
+               dirichletPredictive, dirichletLogMarginal, TARGETS, mhStep, hmcStep, essOneChain };
 })(typeof window !== "undefined" ? window : globalThis);

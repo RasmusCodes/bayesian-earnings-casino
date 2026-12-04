@@ -16,8 +16,8 @@ import time
 
 import numpy as np
 
-__all__ = ["numpyro_available", "nuts_hierarchical_normal", "nuts_hierarchical_logistic", "arviz_diagnostics",
-           "arviz_loo"]
+__all__ = ["numpyro_available", "nuts_hierarchical_normal", "nuts_hierarchical_logistic", "nuts_ordered_logit",
+           "arviz_diagnostics", "arviz_loo"]
 
 
 def numpyro_available() -> bool:
@@ -95,6 +95,25 @@ def nuts_hierarchical_logistic(X, y, group, n_groups: int, n_warmup: int = 500, 
     samples, info = _run_nuts(model, n_warmup, n_draws, n_chains, seed, X=jnp.asarray(X), g=jnp.asarray(group),
                               y=jnp.asarray(y))
     return {k: samples[k] for k in ("beta", "mu", "tau", "alpha")}, info
+
+
+def nuts_ordered_logit(X, y, n_warmup: int = 500, n_draws: int = 500, n_chains: int = 2, seed: int = 0,
+                       beta_sd: float = 1.0, cut_sd: float = 2.5):
+    """Same model as ``models.ordered_logit``, with NumPyro's own ``OrderedLogistic`` likelihood."""
+    import jax.numpy as jnp
+    import numpyro
+    import numpyro.distributions as dist
+
+    p = X.shape[1]
+
+    def model(X, y):
+        beta = numpyro.sample("beta", dist.Normal(jnp.zeros(p), beta_sd).to_event(1))
+        c1 = numpyro.sample("c1", dist.Normal(0.0, cut_sd))
+        u = numpyro.sample("u", dist.Normal(0.0, 1.0))
+        numpyro.sample("y", dist.OrderedLogistic(X @ beta, jnp.stack([c1, c1 + jnp.exp(u)])), obs=y)
+
+    samples, info = _run_nuts(model, n_warmup, n_draws, n_chains, seed, X=jnp.asarray(X), y=jnp.asarray(y))
+    return {k: samples[k] for k in ("beta", "c1", "u")}, info
 
 
 def arviz_diagnostics(draws: np.ndarray) -> dict[str, float]:

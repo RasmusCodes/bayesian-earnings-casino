@@ -26,7 +26,7 @@ from scipy import special, stats
 
 __all__ = ["log_loss", "brier", "murphy", "reliability_table", "ece", "calibration_slope", "auc", "crps_normal",
            "crps_t", "crps_sample", "pit_ks", "block_bootstrap", "newey_west_t", "holm", "summarize_binary",
-           "summarize_continuous"]
+           "summarize_continuous", "log_loss_multi", "brier_multi", "summarize_multiclass"]
 
 EPS = 1e-6
 
@@ -224,3 +224,31 @@ def summarize_continuous(y, crps, logscore, pit, lo80, hi80, lo95, hi95) -> dict
     return {"n": int(y.size), "crps": float(np.mean(crps)), "log_score": float(np.mean(logscore)),
             "pit_ks": pit_ks(pit), "cover80": float(np.mean((y >= lo80) & (y <= hi80))),
             "cover95": float(np.mean((y >= lo95) & (y <= hi95)))}
+
+
+# ------------------------------------------------------------------------------------------------ multiclass
+def log_loss_multi(y, P) -> np.ndarray:
+    r"""Multiclass log loss :math:`-\log P_{i, y_i}` per event (y coded 0..K-1)."""
+    y = np.asarray(y, dtype=int)
+    P = np.clip(np.asarray(P, dtype=float), EPS, 1.0)
+    return -np.log(P[np.arange(y.size), y])
+
+
+def brier_multi(y, P) -> np.ndarray:
+    r"""Multiclass Brier score :math:`\sum_k (P_{ik} - \mathbf 1\{y_i = k\})^2` per event (0 = perfect, 2 = worst)."""
+    P = np.asarray(P, dtype=float)
+    onehot = np.eye(P.shape[1])[np.asarray(y, dtype=int)]
+    return np.sum((P - onehot) ** 2, axis=1)
+
+
+def summarize_multiclass(y, P, labels: tuple[str, ...], n_bins: int = 10) -> dict:
+    """Log loss, Brier, accuracy, and per-class mean forecast, observed share and ECE (one-vs-rest)."""
+    y = np.asarray(y, dtype=int)
+    P = np.asarray(P, dtype=float)
+    out = {"n": int(y.size), "log_loss": float(log_loss_multi(y, P).mean()), "brier": float(brier_multi(y, P).mean()),
+           "accuracy": float(np.mean(P.argmax(axis=1) == y))}
+    for k, lab in enumerate(labels):
+        out[f"share_{lab}"] = float(np.mean(y == k))
+        out[f"mean_p_{lab}"] = float(P[:, k].mean())
+        out[f"ece_{lab}"] = ece((y == k).astype(float), P[:, k], n_bins)
+    return out

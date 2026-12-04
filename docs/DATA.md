@@ -40,6 +40,9 @@ One row per (I/B/E/S ticker, fiscal quarter):
 * **guidance known at the origin** for this quarter (latest issued on or before the origin);
 * **announcement-time news** (reaction model only): next-quarter and fiscal-year guidance issued within a day of the
   announcement, compared with the I/B/E/S consensus at that moment (`mean_at_date`) and with the previous guidance;
+  the same fiscal-year EPS pair (`fy_eps_guide_mid` vs `fy_eps_prev_guide_mid`, the previous I/B/E/S guidance record
+  for that fiscal year) is the **outcome** of the guidance-revision models (section I: lower / maintain / raise,
+  threshold $0.005), which are forecast from information dated three days earlier;
 * **reaction day**: the first trading day on or after the announcement date, or the next one if the announcement
   time is 16:00 or later (37% of events); CAR[0,+1] = sum of daily stock minus S&P 500 (value-weighted, with
   dividends) returns over the reaction day and the next session; CAR[-1,+1] around the announcement date as a
