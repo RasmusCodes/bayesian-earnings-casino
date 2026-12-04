@@ -1,0 +1,188 @@
+{
+ "schema": "bec.guidance_shares_by_year",
+ "schema_version": "1.0",
+ "generated_at": "2026-12-04T01:15:11Z",
+ "package_version": "0.1.0",
+ "model_version": "bec-0.1.0",
+ "git_commit": "68cba3310402d0c66e199ab1154a80e8624e728d",
+ "experiment_id": "EXP-I-shares",
+ "config": {},
+ "config_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+ "data_provenance": [
+  {
+   "source": "LSEG I/B/E/S via WRDS (statsum, act, det_guidance, surpsum)",
+   "licence": "licensed; only derived statistics are published",
+   "key": "ibes"
+  },
+  {
+   "source": "CRSP daily stock file v2 and S&P 500 index via WRDS",
+   "licence": "licensed; only derived statistics are published",
+   "key": "crsp"
+  }
+ ],
+ "result_kind": "in_sample",
+ "note": "S&P 500 members; 2026 membership carried forward from 2025-12-31",
+ "payload": [
+  {
+   "year": 2004,
+   "n": 744,
+   "share_lower": 0.09946236559139784,
+   "share_maintain": 0.4905913978494624,
+   "share_raise": 0.4099462365591398
+  },
+  {
+   "year": 2005,
+   "n": 793,
+   "share_lower": 0.14627994955863807,
+   "share_maintain": 0.5359394703656999,
+   "share_raise": 0.31778058007566207
+  },
+  {
+   "year": 2006,
+   "n": 836,
+   "share_lower": 0.16985645933014354,
+   "share_maintain": 0.4449760765550239,
+   "share_raise": 0.38516746411483255
+  },
+  {
+   "year": 2007,
+   "n": 740,
+   "share_lower": 0.16756756756756758,
+   "share_maintain": 0.3918918918918919,
+   "share_raise": 0.44054054054054054
+  },
+  {
+   "year": 2008,
+   "n": 742,
+   "share_lower": 0.2816711590296496,
+   "share_maintain": 0.4164420485175202,
+   "share_raise": 0.3018867924528302
+  },
+  {
+   "year": 2009,
+   "n": 671,
+   "share_lower": 0.2429210134128167,
+   "share_maintain": 0.3740685543964232,
+   "share_raise": 0.3830104321907601
+  },
+  {
+   "year": 2010,
+   "n": 729,
+   "share_lower": 0.10699588477366255,
+   "share_maintain": 0.36899862825788754,
+   "share_raise": 0.52400548696845
+  },
+  {
+   "year": 2011,
+   "n": 735,
+   "share_lower": 0.14965986394557823,
+   "share_maintain": 0.39727891156462586,
+   "share_raise": 0.4530612244897959
+  },
+  {
+   "year": 2012,
+   "n": 764,
+   "share_lower": 0.21727748691099477,
+   "share_maintain": 0.4175392670157068,
+   "share_raise": 0.36518324607329844
+  },
+  {
+   "year": 2013,
+   "n": 768,
+   "share_lower": 0.20182291666666666,
+   "share_maintain": 0.4505208333333333,
+   "share_raise": 0.34765625
+  },
+  {
+   "year": 2014,
+   "n": 761,
+   "share_lower": 0.16951379763469118,
+   "share_maintain": 0.43889618922470436,
+   "share_raise": 0.3915900131406045
+  },
+  {
+   "year": 2015,
+   "n": 745,
+   "share_lower": 0.2738255033557047,
+   "share_maintain": 0.3691275167785235,
+   "share_raise": 0.35704697986577183
+  },
+  {
+   "year": 2016,
+   "n": 745,
+   "share_lower": 0.1959731543624161,
+   "share_maintain": 0.39731543624161075,
+   "share_raise": 0.40671140939597317
+  },
+  {
+   "year": 2017,
+   "n": 746,
+   "share_lower": 0.15951742627345844,
+   "share_maintain": 0.34316353887399464,
+   "share_raise": 0.4973190348525469
+  },
+  {
+   "year": 2018,
+   "n": 761,
+   "share_lower": 0.14060446780551905,
+   "share_maintain": 0.3180026281208936,
+   "share_raise": 0.5413929040735874
+  },
+  {
+   "year": 2019,
+   "n": 772,
+   "share_lower": 0.18134715025906736,
+   "share_maintain": 0.40803108808290156,
+   "share_raise": 0.4106217616580311
+  },
+  {
+   "year": 2020,
+   "n": 439,
+   "share_lower": 0.3097949886104784,
+   "share_maintain": 0.2870159453302961,
+   "share_raise": 0.4031890660592255
+  },
+  {
+   "year": 2021,
+   "n": 595,
+   "share_lower": 0.09915966386554621,
+   "share_maintain": 0.2134453781512605,
+   "share_raise": 0.6873949579831933
+  },
+  {
+   "year": 2022,
+   "n": 600,
+   "share_lower": 0.25166666666666665,
+   "share_maintain": 0.365,
+   "share_raise": 0.38333333333333336
+  },
+  {
+   "year": 2023,
+   "n": 648,
+   "share_lower": 0.17592592592592593,
+   "share_maintain": 0.3287037037037037,
+   "share_raise": 0.49537037037037035
+  },
+  {
+   "year": 2024,
+   "n": 693,
+   "share_lower": 0.19480519480519481,
+   "share_maintain": 0.3477633477633478,
+   "share_raise": 0.4574314574314574
+  },
+  {
+   "year": 2025,
+   "n": 696,
+   "share_lower": 0.16379310344827586,
+   "share_maintain": 0.39080459770114945,
+   "share_raise": 0.4454022988505747
+  },
+  {
+   "year": 2026,
+   "n": 435,
+   "share_lower": 0.11954022988505747,
+   "share_maintain": 0.34022988505747126,
+   "share_raise": 0.5402298850574713
+  }
+ ]
+}

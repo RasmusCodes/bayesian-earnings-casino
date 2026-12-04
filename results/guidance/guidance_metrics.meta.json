@@ -1,0 +1,42 @@
+{
+ "schema": "bec.guidance_metrics",
+ "schema_version": "1.0",
+ "generated_at": "2026-12-04T01:11:42Z",
+ "package_version": "0.1.0",
+ "model_version": "bec-0.1.0",
+ "git_commit": "68cba3310402d0c66e199ab1154a80e8624e728d",
+ "experiment_id": "EXP-I-guidance",
+ "config": {},
+ "config_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+ "data_provenance": [
+  {
+   "source": "LSEG I/B/E/S via WRDS (statsum, act, det_guidance, surpsum)",
+   "licence": "licensed; only derived statistics are published",
+   "key": "ibes"
+  },
+  {
+   "source": "CRSP daily stock file v2 and S&P 500 index via WRDS",
+   "licence": "licensed; only derived statistics are published",
+   "key": "crsp"
+  }
+ ],
+ "result_kind": "out_of_sample",
+ "columns": [
+  "period",
+  "model",
+  "n",
+  "log_loss",
+  "brier",
+  "accuracy",
+  "share_lower",
+  "mean_p_lower",
+  "ece_lower",
+  "share_maintain",
+  "mean_p_maintain",
+  "ece_maintain",
+  "share_raise",
+  "mean_p_raise",
+  "ece_raise"
+ ],
+ "rows": 18
+}

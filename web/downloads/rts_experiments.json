@@ -6,7 +6,7 @@
    "ci_low": -0.03296064647902578,
    "ci_high": -0.023441768908746365
   },
-  "logged": "2026-12-03T00:58:29",
+  "logged": "2026-12-03T20:15:12",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -22,7 +22,7 @@
    "ci_low": -0.033623100964931645,
    "ci_high": -0.02646416921281607
   },
-  "logged": "2026-12-03T00:58:29",
+  "logged": "2026-12-03T20:15:12",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -38,7 +38,7 @@
    "ci_low": 1.0911311597289537,
    "ci_high": 1.2109673224601718
   },
-  "logged": "2026-12-03T00:58:29",
+  "logged": "2026-12-03T20:15:12",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -54,7 +54,7 @@
    "ci_low": -0.002259075162070273,
    "ci_high": -0.0018231468735793819
   },
-  "logged": "2026-12-03T00:58:29",
+  "logged": "2026-12-03T20:15:12",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -70,7 +70,7 @@
    "ci_low": -0.002212616438407963,
    "ci_high": -0.0015283266015738684
   },
-  "logged": "2026-12-03T00:58:29",
+  "logged": "2026-12-03T20:15:12",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -86,7 +86,7 @@
    "ci_low": 0.0347475817310104,
    "ci_high": 0.06971515380307376
   },
-  "logged": "2026-12-03T00:58:29",
+  "logged": "2026-12-03T20:15:12",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -102,7 +102,7 @@
    "ci_low": 0.00019766692744238067,
    "ci_high": 0.00030227541396777007
   },
-  "logged": "2026-12-03T00:58:29",
+  "logged": "2026-12-03T20:15:12",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -118,7 +118,7 @@
    "ci_low": null,
    "ci_high": null
   },
-  "logged": "2026-12-03T00:58:29",
+  "logged": "2026-12-03T20:15:12",
   "oos": true,
   "costs": "stated",
   "result_kind": "historical_backtest",
@@ -134,13 +134,45 @@
    "ci_low": -0.1833575603024914,
    "ci_high": 0.7718614349425547
   },
-  "logged": "2026-12-03T00:58:29",
+  "logged": "2026-12-03T20:15:12",
   "oos": true,
   "costs": "stated",
   "result_kind": "historical_backtest",
   "period": "2019-2025 test (pre-registered, validation 2015-2018)",
   "hypothesis": "H9",
   "verdict": "not supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+ },
+ {
+  "name": "HG1: test log loss G3 < G1",
+  "metrics": {
+   "estimate": -0.049440107132111964,
+   "ci_low": -0.054552911909293705,
+   "ci_high": -0.044219777895532546
+  },
+  "logged": "2026-12-03T20:15:12",
+  "oos": true,
+  "costs": "not applicable",
+  "result_kind": "out_of_sample_forecast",
+  "period": "2019-2025 test (pre-registered, addendum 286ea64, validation 2015-2018)",
+  "hypothesis": "HG1",
+  "verdict": "supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+ },
+ {
+  "name": "HG2: test log loss G4 < G3",
+  "metrics": {
+   "estimate": -0.013105394752020013,
+   "ci_low": -0.02331135799093398,
+   "ci_high": -0.002574588205880532
+  },
+  "logged": "2026-12-03T20:15:12",
+  "oos": true,
+  "costs": "not applicable",
+  "result_kind": "out_of_sample_forecast",
+  "period": "2019-2025 test (pre-registered, addendum 286ea64, validation 2015-2018)",
+  "hypothesis": "HG2",
+  "verdict": "supported",
   "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
  }
 ]

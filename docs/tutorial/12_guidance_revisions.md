@@ -131,6 +131,34 @@ hardest part to pin down because it is learned only from how much companies *dif
 observations with $\beta = (0.8, -0.5, 0)$, $c = (-0.7, 0.9)$ give HMC posterior means $(0.81, -0.51, 0.00)$ and
 $(-0.68, 0.90)$ (posterior sd about 0.04) with no divergences, matching the maximum a posteriori fit to 0.005.
 
+## In the research (section I)
+
+Test years 2019-2025, 4,443 updates by S&P 500 members (47% raised, 34% maintained, 19% lowered). Log loss, lower is
+better; guessing one third each scores $\log 3 = 1.0986$:
+
+| Model | log loss |
+|---|---|
+| G1 one market-wide mix | 1.0435 |
+| G3 hierarchical Dirichlet-multinomial (this chapter) | 0.9941 |
+| G4 ordered logit, sampled by this project's HMC (this chapter) | 0.9810 |
+| G2 the company's own record, Dirichlet(1,1,1) prior | 0.9693 |
+| G5 multinomial logistic regression, no ordering (scikit-learn) | **0.9578** |
+
+* **Both pre-registered hypotheses held**: the hierarchy beat the market-wide mix (HG1) and the ordered logit beat the
+  hierarchy (HG2).
+* **The population prior was too strong.** The empirical-Bayes concentration was 16-32 in the test years, so with the
+  weight $n/(n + A)$ a company with eight (discounted) earlier updates put only a fifth to a third of the weight on its
+  own record. A flat Dirichlet(1,1,1) prior, worth three updates, did better: companies' habits differ more than a
+  stationary population distribution allows, the same lesson as for beat rates (chapter 11).
+* **The ordering cost about 0.023 in log loss** (G5 against G4). A company's habit and its beat record make raises
+  likelier without making cuts rarer, while the analysts' balance of upward and downward revisions does push along the
+  whole scale. Proportional odds is the right structure when one latent pressure drives the outcome; here at least
+  two do.
+* **The samplers agree.** On the 2019 training window this project's HMC and NumPyro's NUTS give the same posterior
+  within 0.065 posterior standard deviations on every coefficient.
+
+Full results, transitions and calibration: `reports/RESEARCH_REPORT.md`, section 9.
+
 ## Assumptions and limits
 
 * **Exchangeable updates within a company**, apart from the discounting. A company that changed its guidance policy

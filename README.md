@@ -28,6 +28,10 @@ NumPyro).
 | H7 | Realised news explains announcement returns out of sample | **supported**: R^2 6.3% |
 | H8 | Trading the probabilistic forecast earns a positive net return | **not supported**: net Sharpe 0.56, t 1.43 (p 0.08) |
 | H9 | Probabilistic beats point-forecast trading | **not supported**: Sharpe difference +0.31 [-0.18, 0.77] |
+| HG1 | Hierarchical Dirichlet-multinomial beats the pooled mix (guidance revisions: lower / maintain / raise, log loss) | **supported**: 0.9941 vs 1.0435, -0.049 [-0.055, -0.044] |
+| HG2 | Bayesian ordered logit with features (HMC) beats that hierarchy | **supported**: 0.9810 vs 0.9941, -0.013 [-0.023, -0.003] |
+
+HG1-HG2 come from an addendum pre-registered before any guidance-revision model was fitted.
 
 What it means:
 
@@ -40,6 +44,13 @@ What it means:
   beat the empirical-Bayes prior (worth about 14). Company beat propensities drift; a stationary hierarchy
   underestimates how different companies are *now*. The hyperprior itself did not matter (full Bayes = empirical Bayes
   to four decimals with ~900 companies).
+* **Guidance revisions follow habits, and analysts see them coming.** Across 4,443 fiscal-year EPS guidance updates
+  (2019-2025), a raise was followed by another raise 60% of the time (47% of all updates were raises). The same
+  pooling lesson held: the hierarchy beat one market-wide mix (HG1), but a company's own record with a 3-year memory
+  did better still. The balance of upward and downward analyst revisions was the strongest feature. Dropping the
+  ordered structure gave the best model (multinomial logit 0.958 vs ordered logit 0.981): a company's habit and its
+  beat record make raises likelier without making cuts rarer, which one slope along lower < maintain < raise cannot
+  express.
 * **Management tone adds nothing measurable.** Loughran-McDonald tone of 3,170 semiconductor earnings releases, matched
   to 1,458 announcements: +36 bp per standard deviation over the full sample (interval -1 to +78 bp), no out-of-sample
   gain once the numbers and guidance are known (exploratory).
@@ -49,7 +60,9 @@ What it means:
   identical log loss to four decimals; Bayes pays off in the small-data pieces - single companies, short histories.
 
 Full write-up: [`reports/RESEARCH_REPORT.md`](reports/RESEARCH_REPORT.md). Pre-registration:
-[`reports/PREREGISTRATION.md`](reports/PREREGISTRATION.md) (committed as `47a3ac9` before any model saw 2015-2025).
+[`reports/PREREGISTRATION.md`](reports/PREREGISTRATION.md) (committed as `47a3ac9` before any model saw 2015-2025)
+and its guidance-revision addendum [`reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md`](reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md)
+(`286ea64`).
 
 ## Company templates
 
@@ -66,7 +79,7 @@ with a 5-line YAML file (`templates/companies/_TEMPLATE.yaml`).
 ```bash
 python -m venv .venv && .venv/Scripts/activate      # Windows; source .venv/bin/activate elsewhere
 pip install -r requirements.txt && pip install --no-deps -e .
-pytest                                              # 42 tests, synthetic and public data only
+pytest                                              # 53 tests, synthetic and public data only
 bec synthetic-demo                                  # research models on a panel with known answers
 bec simulate NFLX --expect revenue=13442 eps_gaap=0.67
 bec beta 9.9 4.1 --record 7/10                      # conjugate beat-rate update
@@ -75,7 +88,8 @@ python -m http.server 8881 --directory web          # the terminal, offline
 ```
 
 Rebuilding the research needs your own WRDS account (`pip install -r requirements-wrds.txt`):
-`scripts/pull_wrds.py` -> `build_panel.py` -> `run_research.py all` -> `build_priors.py` -> `build_templates.py` ->
+`scripts/pull_wrds.py` -> `build_panel.py` -> `run_research.py all` (then `guidance`; `drivers` and `tone` are the
+exploratory sections) -> `build_priors.py` -> `build_templates.py` ->
 `export_web.py` -> `make_parity_cases.py`. Everything is seeded and resumable; `docs/DATA.md` documents every rule.
 
 ## What is in the repository
@@ -84,11 +98,11 @@ Rebuilding the research needs your own WRDS account (`pip install -r requirement
 |---|---|
 | `src/bec/inference/` | conjugate models, intervals, Monte Carlo and copulas, Metropolis-Hastings, Gibbs (incl. hierarchical Student-t), HMC, gradients, diagnostics, hierarchical grids, regression, WAIC / PSIS-LOO, NumPyro / ArviZ comparisons |
 | `src/bec/forecast/` | accounting identities, Bayesian driver models, scenario engine, sensitivity, valuation |
-| `src/bec/research/`, `src/bec/reaction/` | beat models B0-B5, surprise models S0-S2, reaction models R0-R2, decision test F0-F2, scoring rules and bootstrap |
+| `src/bec/research/`, `src/bec/reaction/` | beat models B0-B5, surprise models S0-S2, guidance-revision models G0-G5, reaction models R0-R2, decision test F0-F2, scoring rules and bootstrap |
 | `src/bec/data/` | WRDS provider (optional), point-in-time panel, SEC XBRL loader, Compustat priors, CSV import, synthetic panels |
 | `src/bec/export/`, `src/bec/api/`, `src/bec/cli.py` | provenance-stamped JSON/CSV, FastAPI service, command line |
 | `web/` | the research terminal (plain JavaScript engine + SVG charts; parity-tested against Python) |
-| `docs/` | tutorial (11 chapters, 10 figures), architecture, data, APIs and output schemas |
+| `docs/` | tutorial (12 chapters, 11 figures), architecture, data, APIs and output schemas |
 | `reports/` | pre-registration and research report |
 | `results/` | aggregate results with provenance (no vendor rows); `experiments.json` registry; `rts_experiments.json` |
 | `templates/` | company templates (YAML), SEC histories (CSV), CSV import templates |

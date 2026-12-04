@@ -1,0 +1,100 @@
+{
+ "schema": "bec.guidance_proportional_odds_check",
+ "schema_version": "1.0",
+ "generated_at": "2026-12-04T01:14:26Z",
+ "package_version": "0.1.0",
+ "model_version": "bec-0.1.0",
+ "git_commit": "68cba3310402d0c66e199ab1154a80e8624e728d",
+ "experiment_id": "EXP-I-exploratory-ordering",
+ "config": {},
+ "config_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+ "data_provenance": [
+  {
+   "source": "LSEG I/B/E/S via WRDS (statsum, act, det_guidance, surpsum)",
+   "licence": "licensed; only derived statistics are published",
+   "key": "ibes"
+  },
+  {
+   "source": "CRSP daily stock file v2 and S&P 500 index via WRDS",
+   "licence": "licensed; only derived statistics are published",
+   "key": "crsp"
+  }
+ ],
+ "result_kind": "in_sample",
+ "status": "exploratory, not pre-registered (run after the section I results)",
+ "payload": {
+  "train_window": "S&P 500 updates announced before 2019-01-01",
+  "n": 11280,
+  "C": 10.0,
+  "coefficients_per_sd": [
+   {
+    "feature": "g3_direction",
+    "raise_vs_maintain": 0.34961985681235475,
+    "lower_vs_maintain": 0.06459257425937903
+   },
+   {
+    "feature": "beat_rate",
+    "raise_vs_maintain": 0.295270175995788,
+    "lower_vs_maintain": 0.06307951633753656
+   },
+   {
+    "feature": "rev3m",
+    "raise_vs_maintain": -0.01129730732993122,
+    "lower_vs_maintain": -0.00157460340392368
+   },
+   {
+    "feature": "updown",
+    "raise_vs_maintain": 0.3892531069294847,
+    "lower_vs_maintain": -0.3503460661163875
+   },
+   {
+    "feature": "disp",
+    "raise_vs_maintain": -0.16844795781865474,
+    "lower_vs_maintain": -0.08119241358307128
+   },
+   {
+    "feature": "log_mcap",
+    "raise_vs_maintain": -0.017097628671173086,
+    "lower_vs_maintain": -0.16978447066562635
+   }
+  ],
+  "shares_by_dispersion_quintile": [
+   {
+    "quintile": 1,
+    "n": 2248,
+    "lower": 0.15391459074733096,
+    "maintain": 0.35498220640569395,
+    "raise": 0.49110320284697506
+   },
+   {
+    "quintile": 2,
+    "n": 2247,
+    "lower": 0.17935024477080552,
+    "maintain": 0.3702714730752114,
+    "raise": 0.45037828215398307
+   },
+   {
+    "quintile": 3,
+    "n": 2246,
+    "lower": 0.18121104185218165,
+    "maintain": 0.40293855743544077,
+    "raise": 0.41585040071237755
+   },
+   {
+    "quintile": 4,
+    "n": 2247,
+    "lower": 0.1824655095683133,
+    "maintain": 0.44058744993324434,
+    "raise": 0.37694704049844235
+   },
+   {
+    "quintile": 5,
+    "n": 2246,
+    "lower": 0.20658949243098843,
+    "maintain": 0.4853072128227961,
+    "raise": 0.3081032947462155
+   }
+  ],
+  "reading": "proportional odds implies raise_vs_maintain and lower_vs_maintain of opposite sign"
+ }
+}

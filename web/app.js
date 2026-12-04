@@ -110,7 +110,8 @@
           times and compared with expectations. The research half asks, on 44,005 S&amp;P 500 announcements from 2004 to 2025 with
           I/B/E/S consensus and CRSP returns, whether Bayesian models predict <i>outcomes</i> (beat or miss, size of surprise) better than
           simple baselines, how prices <i>react</i> to surprises, and whether any of it improves trading decisions. Every hypothesis was
-          pre-registered (commit <code>${h(R.preregistration_commit || "")}</code>) before the validation and test years were touched.</p>
+          pre-registered (commit <code>${h(R.preregistration_commit || "")}</code>) before the validation and test years were touched${R.preregistration_addendum_commit ?
+          `; the guidance-revision hypotheses HG1-HG2 in an addendum (<code>${h(R.preregistration_addendum_commit)}</code>) before any revision model was fitted` : ""}.</p>
           <p class="bec-note">Outcome forecasts and price reactions are modelled separately on purpose: knowing the result is not the same as
           knowing how the market will take it.</p>`)}
         ${card("Headline results", "test period 2019-2025, out of sample", `<div class="bec-stats">
@@ -623,16 +624,26 @@
     if (!te) return "";
     const ms = Object.keys(te), best = ms.reduce((a, b) => (te[b].log_loss < te[a].log_loss ? b : a));
     const hy = g.hypotheses || {}, tr = ((g.descriptive || {}).transitions || {}).test;
-    const hrow = (id, x) => x ? `<li><b>${id}</b> ${h(x.claim)}: ${num(x.estimate, 4)} [${num(x.lo, 4)}, ${num(x.hi, 4)}], Holm p ${num(x.p_holm, 3)} - ${verdict(x.supported)}</li>` : "";
-    const sel = m => (g.selection[m] && g.selection[m].chosen && g.selection[m].chosen !== "hmc" && g.selection[m].chosen !== "-") ?
-      ` <span class="bec-note">(${m === "G5" ? "C" : "half-life"} ${g.selection[m].chosen === "None" ? "none" : g.selection[m].chosen})</span>` : "";
+    const conc = (g.g3_hyper || []).filter(f => f.year >= 2019 && f.year <= 2025).map(f => f.concentration);
+    const hrow = (id, x) => x ? `<li><b>${id}</b> ${h(x.claim)}: ${num(x.estimate, 4)} [${num(x.lo, 4)}, ${num(x.hi, 4)}],
+      Holm p ${x.p_holm < 0.001 ? "&lt; 0.001" : num(x.p_holm, 4)} - ${verdict(x.supported)}</li>` : "";
+    const sel = m => {
+      const c = g.selection[m] && g.selection[m].chosen;
+      if (!c || c === "hmc" || c === "-") return "";
+      return ` <span class="bec-note">(${m === "G5" ? "C = " + (+c) : c === "None" ? "no discounting" : (+c) + "-year half-life"})</span>`;
+    };
     return `<div class="bec-grid bec-grid--even">
       ${card("Guidance revisions: lower, maintain or raise? (section I)", `pre-registered addendum; ${te.G0.n.toLocaleString()} test-period updates, 2019-2025`, `
         <table class="bec-table"><thead><tr><th>Model</th><th>log loss</th><th>Brier</th><th>accuracy</th><th>ECE raise</th><th>ECE lower</th></tr></thead><tbody>
         ${ms.map(m => `<tr><td>${m === best ? "<b>" + GML[m] + "</b>" : GML[m]}${sel(m)}</td><td class="num">${num(te[m].log_loss, 4)}</td><td class="num">${num(te[m].brier, 4)}</td>
           <td class="num">${pct(te[m].accuracy)}</td><td class="num">${num(te[m].ece_raise, 3)}</td><td class="num">${num(te[m].ece_lower, 3)}</td></tr>`).join("")}
         </tbody></table><ul class="bec-list">${hrow("HG1", hy.HG1)}${hrow("HG2", hy.HG2)}</ul>
-        <p class="bec-note" id="hist-guide-note">${g.note ? h(g.note) : ""}</p>`)}
+        <p class="bec-note">Companies have guidance habits: on the test years a raise was followed by another raise
+        ${tr ? pct(tr.after.raise.raise, 0) : ""} of the time, against ${pct(te.G0.share_raise, 0)} overall. Both pre-registered steps held - pooling companies
+        hierarchically beats one market-wide mix (HG1), and analysts' revisions add to the habit (HG2) - but two simpler choices did better still: a
+        company's own record without pooling (G2; the fitted prior was worth ${conc.length ? Math.round(Math.min(...conc)) + "-" + Math.round(Math.max(...conc)) : "many"} updates, too strong), and a multinomial model without the
+        ordering (G5). Analysts' up/down revisions act as a scale from cut to raise, while a company's habit and beat rate make raises likelier
+        without making cuts rarer, and size makes cuts rarer without making raises likelier - one slope per feature cannot say that (exploratory).</p>`)}
       <section class="bec-card"><div class="bec-card__head"><h3>How S&amp;P 500 companies update full-year EPS guidance</h3><span class="bec-note">share of updates by year (midpoint change beyond half a cent)</span></div>
         <div class="bec-plot" id="hist-guide"></div>
         ${tr ? `<table class="bec-table"><thead><tr><th>After a...</th><th>next: lower</th><th>maintain</th><th>raise</th><th>n</th></tr></thead><tbody>
@@ -763,6 +774,7 @@
         </tbody></table>
         <p class="bec-note">CSV tables: <a href="${base}downloads/beat/eps_beat_metrics.csv" download>beat metrics</a> &middot; <a href="${base}downloads/surprise/rev_metrics.csv" download>surprise metrics</a> &middot;
           <a href="${base}downloads/reaction/coefficients.csv" download>reaction coefficients</a> &middot; <a href="${base}downloads/decision/strategies.csv" download>strategies</a> &middot;
+          <a href="${base}downloads/guidance/guidance_metrics.csv" download>guidance-revision metrics</a> &middot;
           template histories: ${Object.keys(T).map(t => `<a href="${base}downloads/templates/history/${t}_history.csv" download>${t}</a>`).join(" ")}</p>`)}
       <div class="bec-grid bec-grid--even">
         ${card("Sampler diagnostics of model B4 (EPS beats)", "R-hat and bulk ESS of the slopes, mu and log tau, two chains x 400 draws", `<table class="bec-table"><thead><tr><th>Fit year</th><th>max R-hat</th><th>min ESS</th><th>divergences</th><th>tau</th></tr></thead><tbody>

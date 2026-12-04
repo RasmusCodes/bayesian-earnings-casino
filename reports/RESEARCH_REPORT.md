@@ -1,7 +1,9 @@
 # Research report: Bayesian earnings forecasts, reactions and decisions
 
 *Pre-registered in `reports/PREREGISTRATION.md` (git commit `47a3ac9`, 2026-11-28) before any model was fitted to the
-validation (2015-2018) or test (2019-2025) announcements. Everything below is reported whatever its sign.*
+validation (2015-2018) or test (2019-2025) announcements. Section 9 (guidance revisions) was pre-registered separately
+in `reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md` (commit `286ea64`, 2026-12-03) before any revision model was fitted.
+Everything below is reported whatever its sign.*
 
 ## 1. Data and design in one page
 
@@ -197,7 +199,73 @@ without sector effects is close. In the pre-registered walk-forward, B4 was refi
 draws) and its population intercept parameters showed R-hat up to 1.2; predictions were unaffected (B4 = B5 to four
 decimals) and longer runs converge, so this is reported as a run-length warning, not a model failure.
 
-## 9. Outcome-only extension: 2026 announcements
+## 9. Guidance revisions: lower, maintain or raise? (section I, pre-registered addendum)
+
+**Target.** At an announcement where a company issues fiscal-year EPS guidance (I/B/E/S, within a day of the
+announcement) and had earlier guidance for the same fiscal year, the change in the midpoint: raise (> +$0.005),
+maintain, or lower (< -$0.005). 22,169 such updates, 16,704 by S&P 500 members. Training 2004-2014: 8,283 updates,
+39.2% raised, 43.1% maintained, 17.7% lowered. Test 2019-2025: 4,443 updates, 46.8% raised, 34.1% maintained, 19.1%
+lowered - with 31% lowered in 2020 and 69% raised in 2021. Forecasts use information dated three days before the
+announcement. Models (details in the addendum and `docs/tutorial/12_guidance_revisions.md`): G0 one third each; G1 one
+market-wide Dirichlet mix; G2 the company's own record with a Dirichlet(1,1,1) prior; G3 the hierarchical
+Dirichlet-multinomial with an empirical-Bayes population prior; G4 a Bayesian ordered logit fitted yearly by this
+project's HMC on G3's expected direction, the company's EPS-beat rate and the consensus features; G5 scikit-learn's
+multinomial logistic regression on the same features (no ordering).
+
+Test period 2019-2025, S&P 500 members (n = 4,443, 326 calendar weeks):
+
+| Model | Validation choice | log loss | Brier | accuracy | ECE raise | ECE lower |
+|---|---|---|---|---|---|---|
+| G0 one third each | - | 1.0986 | 0.6667 | 19.1% | 0.135 | 0.142 |
+| G1 pooled mix | 3-year half-life | 1.0435 | 0.6317 | 46.8% | 0.061 | 0.048 |
+| G2 company only | 3-year half-life | 0.9693 | 0.5791 | 53.4% | 0.030 | 0.029 |
+| G3 hierarchical Dirichlet-multinomial | 3-year half-life | 0.9941 | 0.5962 | 53.3% | 0.051 | 0.026 |
+| G4 ordered logit, own HMC | - | 0.9810 | 0.5860 | 53.3% | 0.038 | 0.039 |
+| G5 multinomial logit (scikit-learn) | C = 10 | **0.9578** | **0.5730** | **54.6%** | 0.026 | 0.026 |
+
+Validation log loss (2015-2018, n = 2,997) behind the choices: G1 1.0505 (no discounting 1.0555), G2 0.9806 (1.0051),
+G3 0.9960 (0.9988), G5 0.9727 at every C; G4 0.9862.
+
+| | Hypothesis | Result |
+|---|---|---|
+| HG1 | test log loss G3 < G1 | **supported**: -0.0494 [-0.0546, -0.0442], one-sided 95% bound -0.0449, Holm p < 0.001 |
+| HG2 | test log loss G4 < G3 | **supported**: -0.0131 [-0.0233, -0.0026], one-sided 95% bound -0.0043, Holm p 0.0055 |
+
+Descriptive comparisons (not hypotheses): company only minus hierarchy G2 - G3 = -0.0248 [-0.0335, -0.0166]; no
+ordering minus ordering G5 - G4 = -0.0232 [-0.0298, -0.0170]; G4 - G1 = -0.0626 [-0.0728, -0.0517].
+
+What it means:
+
+* **Guidance habits are real.** On the test years a raise was followed by another raise 60% of the time (47% of all
+  updates were raises) and a cut by another cut 30% of the time (19% overall); in training, 56% and 32%. A company's own
+  record with a 3-year memory cuts the log loss by 0.074 against one market-wide mix.
+* **Pooling helped, but the data again wanted less of it.** The hierarchy beat the market-wide mix (HG1), yet the
+  company's own record did better still. The empirical-Bayes prior was worth 16-32 updates during the test years
+  (2025: Dirichlet(4.15, 6.65, 9.48)), so a company with eight (discounted) earlier updates got only a fifth to a
+  third of the weight on its own record. It is the beat-rate lesson of section 7 again: habits drift and differ more than a
+  stationary population prior allows.
+* **Analysts see revisions coming.** G4's coefficients per standard deviation (2019 fit, posterior sd about 0.02): the
+  balance of upward and downward analyst revisions +0.47, the company's habit +0.26, its EPS-beat rate +0.19,
+  dispersion -0.10, size +0.07, the size of the 3-month consensus revision 0.00. They barely move across the twelve
+  yearly refits (up/down balance 0.46-0.51).
+* **The ordering costs more than it saves.** Dropping the ordered (proportional-odds) structure gave the best model.
+  Exploratory unordered coefficients on the 2019 training window (`scripts/guidance_exploratory.py`, per sd, raise vs
+  maintain / lower vs maintain): analysts' up/down balance +0.39 / -0.35 behaves as a scale, but the habit (+0.35 /
+  +0.07) and the beat rate (+0.30 / +0.06) make raises likelier without making cuts rarer, size makes cuts rarer
+  without making raises likelier (-0.02 / -0.17), and dispersion makes both changes rarer (-0.17 / -0.08). An ordered
+  model has to give each feature one slope along the whole scale. It also under-forecast cuts (mean P(lower) 15.2%
+  against 19.1% observed).
+* **Samplers.** The yearly G4 fits (2 chains x 400 draws) had max R-hat 1.005-1.014, min bulk ESS 213-460 and no
+  divergences. On the 2019 training window (11,280 updates) 4 chains x 1,000 draws of this project's HMC and NumPyro NUTS
+  on the same model agree within 0.065 posterior sd on every coefficient (cutpoint c1 -1.6626 vs -1.6624; NumPyro 81 s
+  including compilation, ours 425 s on a shared machine).
+* **2026 extension** (435 updates, 54% raised, 12% lowered; outcome only): G2 0.8638, G5 0.8653, G4 0.8936, G3 0.8986,
+  G1 0.9732 - the same ranking, with worse calibration (ECE of P(raise) 0.09-0.14) as the raise share reached a new high.
+
+Not tested: whether the predictable part of a guidance revision is already in the price before the announcement (the
+analogue of section 6 for beats). Guidance news enters the reaction model (section 5) only as the realised change.
+
+## 10. Outcome-only extension: 2026 announcements
 
 January-August 2026 announcements by companies in the S&P 500 at the end of 2025 (CRSP membership ends there and is
 carried forward). No model or choice ever saw these quarters. Outcome scores only (no CRSP returns or prices, so no
@@ -215,7 +283,7 @@ Revenue-surprise distributions: CRPS S0 0.0279, S1 0.0264, **S2 0.0238**, with S
 rates reached new highs (79% for EPS) and calibration errors widened (B4 ECE 0.045 for EPS beats), the familiar cost
 of a drifting base rate.
 
-## 10. Deviations, failures and what is not done
+## 11. Deviations, failures and what is not done
 
 * **Data fixes after pre-registration** (no effect on 2004-2025): the 2026 extension needed CRSP membership and the
   CRSP-I/B/E/S link carried forward past 2025-12-31 (both end there); the 2004-2025 panel is byte-for-byte the same
@@ -225,6 +293,13 @@ of a drifting base rate.
   default prior instead of the Compustat prior to avoid look-ahead) and the press-release tone study (section 5). The
   tone study includes semiconductor announcements whether or not the company was in the S&P 500 at the time (the
   cached releases set the sample), and matches companies through their current Compustat CIK.
+* **Section I (guidance revisions)**: the code was written after the addendum (`286ea64`). A pipeline smoke test
+  (prediction years 2016, 2019 and 2026 only; HMC with 2 chains x 100 draws) printed scores for the 2019 test year
+  before the full run: on that year alone HG1 held and HG2 did not (G4 0.9758 vs G3 0.9775). Nothing was changed
+  between the smoke test and the full run. The full run started from the working tree and its code was committed as
+  `eebe329` while it ran; the only source edit in between was a docstring. The results file records the later head
+  `68cba33`, which changed only package metadata. The proportional-odds check (`scripts/guidance_exploratory.py`) was
+  written after the results and is exploratory.
 * **Known biases**: current (not point-in-time) GICS sectors in B4's sector effects; I/B/E/S announcement times;
   monthly rather than final consensus. Costs ignore the index hedge.
 * **What would change the conclusions**: a forecast that uses information *not* already public at the origin

@@ -75,6 +75,10 @@ test years were touched. In brief:
 6. **Bayesian combination needs honest variances.** A history-only driver model was three times worse than
    consensus, and naive precision-weighted fusion made the consensus forecast worse, because the driver model's
    posterior was overconfident relative to its real errors.
+7. **Guidance habits are real but not one-dimensional.** A company's record of raising, maintaining and lowering its
+   full-year guidance predicts its next update (after a raise, another raise 60% of the time against 47% overall).
+   The hierarchy beat one market-wide mix but again pooled too hard, and an unordered model beat the ordered logit,
+   because a habit of raising does not make a cut any less likely (section I, chapter 12).
 
 ## Where to go next
 
