@@ -10,6 +10,8 @@
     python scripts/run_research.py pricing       # section J (is the predictable part priced? HJ1-HJ2; addendum 2)
     python scripts/run_research.py guidance_early  # G4/G5 forecasts for 2005-2014 with section I's code (addendum 3)
     python scripts/run_research.py pricing_early   # section J on 2005-2014 (HJ3-HJ4), pooled 2005-2025 (addendum 3)
+    python scripts/run_research.py tone_sp500    # section K: press-release tone, all S&P 500 (HT1-HT3; addendum 4;
+                                                 # needs scripts/fetch_releases.py first)
     python scripts/run_research.py all
 
 Public outputs (aggregates only) go to results/<section>/; per-event predictions (they embed licensed I/B/E/S and
@@ -557,6 +559,185 @@ def section_tone(ev: pd.DataFrame) -> dict:
                config={"train": "2009-2018", "test": "2019-2025", "dictionary": lm.version, "match_window_days": 1},
                provenance=["ibes", "crsp"] + ["sec"])
     log("tone: " + "; ".join(f"{k}: test LS {v['test_log_score']:.4f} R2 {v['oos_r2']:.4f}" for k, v in res.items()))
+    return out
+
+
+# =================================== K. management tone in every S&P 500 earnings release (pre-registered addendum 4)
+TONE_START = "2004-08-23"                       # first day of 8-K item 2.02
+TONE_MATCHES = ROOT / "data" / "processed" / "release_matches.parquet"
+EE_RELEASES = ROOT.parent / "earnings-engine" / "data" / "derived" / "releases"
+
+
+def _coefs(B: np.ndarray, X: pd.DataFrame, cols) -> dict:
+    out = {}
+    for f in cols:
+        if f in X.columns:
+            j = list(X.columns).index(f)
+            out[f] = {"mean": float(B[:, j].mean()), "lo": float(np.quantile(B[:, j], 0.025)),
+                      "hi": float(np.quantile(B[:, j], 0.975)), "per_sd_bp": float(B[:, j].mean() * 1e4)}
+    return out
+
+
+def _tone_fit(X: pd.DataFrame, y: np.ndarray, tr: np.ndarray, te: np.ndarray, cols=(), kind: str = "t", seed: int = 61):
+    """Fit on ``tr``, score ``te``: log predictive densities, predictive means and training coefficients."""
+    from bec.reaction.model import fit_reaction
+    mdl = fit_reaction(X[tr], y[tr], kind=kind, seed=seed, n_draws=1500, n_warmup=500)
+    lp = mdl.logpdf(X[te], y[te])
+    mean = mdl.predict_mean(X[te])
+    return lp, mean, _coefs(mdl.coef_draws(2000, np.random.default_rng(seed)), X, cols)
+
+
+def section_tone_sp500(ev: pd.DataFrame) -> dict:
+    """Pre-registered (reports/PREREGISTRATION_ADDENDUM_TONE.md): does press-release tone add to the reaction model
+    once the numbers and guidance are known, on every S&P 500 announcement since 8-K item 2.02 began?
+
+    Releases: ``scripts/fetch_releases.py`` (EDGAR, cache in data/raw/releases or ``BEC_RELEASES_DIR``; matches in
+    data/processed/release_matches.parquet). Model: section E's R2 (Student-t regression, Gibbs) with and without
+    tone, fitted on 2004-08-23..2018 and scored on 2019-2025 conditional on the realised news. HT1/HT3: log-score
+    gain of net tone / abnormal tone; HT2: squared-error gain of net tone; weekly block bootstrap, Holm across the three.
+    """
+    import os
+    from bec.reaction.model import fit_reaction, reaction_features
+    from bec.reaction.tone import abnormal_tone, load_lm, release_tones
+    t0 = time.time()
+    rel_dir = Path(os.environ.get("BEC_RELEASES_DIR") or ROOT / "data" / "raw" / "releases")
+    matches = pd.read_parquet(TONE_MATCHES)
+    lm = load_lm()
+    rel = release_tones(rel_dir, lm, fallback_first=True, raw=True, accns=set(matches.accn))
+    n_text = len(rel)
+    log(f"tone_sp500: {n_text:,} matched releases with text from {rel.cik.nunique()} companies ({time.time() - t0:.0f}s)")
+    rel = rel[rel.n_words >= 100].copy()
+    rel["abn_tone"] = abnormal_tone(rel)
+    base = reaction_sample(ev)
+    base = base[base.anndats >= TONE_START]
+    d = base.merge(matches[["ticker", "pends", "accn", "gap"]], on=["ticker", "pends"])
+    d = d.merge(rel[["accn", "cik", "net_tone", "abn_tone", "pos_share", "neg_share", "uncertainty", "n_words",
+                     "raw_net_tone"]], on="accn").sort_values(["anndats", "ticker"]).reset_index(drop=True)
+    tr = (d.anndats <= "2018-12-31").to_numpy()
+    te = (d.anndats >= "2019-01-01").to_numpy()
+    log(f"tone_sp500: {len(d):,} announcements ({tr.sum():,} train, {te.sum():,} test), {d.ticker.nunique()} companies")
+
+    def zs(col: str, mask: np.ndarray) -> tuple[pd.Series, dict]:
+        mu, sd = float(d.loc[mask, col].mean()), float(d.loc[mask, col].std())
+        return (d[col] - mu) / sd, {"mean": mu, "sd": sd}
+
+    d["tone_z"], tone_std = zs("net_tone", tr)
+    d["abn_z"], abn_std = zs("abn_tone", tr)
+    X0 = reaction_features(d)
+    y = d.car_0_1.to_numpy()
+    Xt = X0.assign(tone=d.tone_z.to_numpy())
+    Xa = X0.assign(abn_tone=d.abn_z.fillna(0.0).to_numpy(), has_abn=d.abn_z.notna().astype(float).to_numpy())
+    variants = {"numbers only": (X0, ()), "numbers + tone": (Xt, ("tone",)),
+                "numbers + abnormal tone": (Xa, ("abn_tone", "has_abn"))}
+    res, lp, mean = {}, {}, {}
+    sst = float(((y[te] - y[tr].mean()) ** 2).sum())
+    for k, (X, cols) in variants.items():
+        lp[k], mean[k], c_tr = _tone_fit(X, y, tr, te, cols, seed=61)
+        full = fit_reaction(X, y, kind="t", seed=62, n_draws=1500, n_warmup=500)
+        refit = fit_reaction(X[te], y[te], kind="t", seed=63, n_draws=1500, n_warmup=500)
+        res[k] = {"test_log_score": float(lp[k].mean()), "test_mse": float(((y[te] - mean[k]) ** 2).mean()),
+                  "oos_r2": float(1 - ((y[te] - mean[k]) ** 2).sum() / sst), "nu_median_full": float(np.median(full.draws["nu"])),
+                  "coef_train": c_tr, "coef_full_sample": _coefs(full.draws["beta"], X, cols),
+                  "coef_test_refit": _coefs(refit.draws["beta"], X, cols)}
+        log(f"tone_sp500: {k}: test log score {res[k]['test_log_score']:.5f}, OOS R2 {res[k]['oos_r2']:.5f}")
+    wk = weeks(d.anndats[te])
+    se0 = (y[te] - mean["numbers only"]) ** 2
+    ht1 = M.block_bootstrap(lp["numbers + tone"] - lp["numbers only"], wk, seed=71)
+    ht2 = M.block_bootstrap(se0 - (y[te] - mean["numbers + tone"]) ** 2, wk, seed=72)
+    ht3 = M.block_bootstrap(lp["numbers + abnormal tone"] - lp["numbers only"], wk, seed=73)
+    holm = M.holm({"HT1": ht1["p_le_0"], "HT2": ht2["p_le_0"], "HT3": ht3["p_le_0"]})
+    hyps = {
+        "HT1": {"claim": "net tone raises R2's test log score (2019-2025)", **ht1, **holm["HT1"],
+                "supported": bool(holm["HT1"]["reject"])},
+        "HT2": {"claim": "net tone lowers the squared error of R2's predictive mean (2019-2025)", **ht2, **holm["HT2"],
+                "r2_gain": res["numbers + tone"]["oos_r2"] - res["numbers only"]["oos_r2"],
+                "supported": bool(holm["HT2"]["reject"])},
+        "HT3": {"claim": "abnormal tone (vs the company's earlier releases) raises R2's test log score (2019-2025)",
+                **ht3, **holm["HT3"], "supported": bool(holm["HT3"]["reject"])},
+    }
+
+    # ---- pre-specified descriptive summaries (no hypothesis)
+    corr = {nm: float(d[["net_tone", c]].corr().iloc[0, 1]) for nm, c in
+            (("eps_surprise", "eps_surp_price"), ("revenue_surprise", "rev_surp_pct"),
+             ("next_quarter_revenue_guidance", "nextq_sal_guide_surp"), ("fiscal_year_eps_guidance", "fy_eps_guide_surp"))}
+    yr = d.anndats.dt.year
+    by_year = [{"year": int(t), "n": int((yr == t).sum()), "mean_net_tone": float(d.net_tone[yr == t].mean()),
+                "sd_net_tone": float(d.net_tone[yr == t].std()), "share_positive": float((d.net_tone[yr == t] > 0).mean()),
+                "median_words": float(d.n_words[yr == t].median())} for t in sorted(yr.unique())]
+    cut = np.quantile(d.tone_z[tr], np.linspace(0.1, 0.9, 9))
+    dec = np.searchsorted(cut, d.tone_z[te].to_numpy(), side="right")
+    resid = y[te] - mean["numbers only"]
+    deciles = [{"decile": int(k + 1), "n": int((dec == k).sum()), "mean_tone_z": float(d.tone_z[te][dec == k].mean()),
+                "mean_car": float(y[te][dec == k].mean()), "mean_residual": float(resid[dec == k].mean()),
+                "se_residual": float(resid[dec == k].std(ddof=1) / np.sqrt(max((dec == k).sum(), 1)))} for k in range(10)]
+
+    # ---- robustness (addendum 4; each: same comparison, net tone vs numbers only)
+    def compare(Xb, Xn, y_, trm, tem, cols=("tone",), kind="t", seed=81, boot_seed=91) -> dict:
+        ok = np.isfinite(y_)
+        trm, tem = trm & ok, tem & ok
+        lpb, mb, _ = _tone_fit(Xb, y_, trm, tem, (), kind=kind, seed=seed)
+        lpn, mn, cn = _tone_fit(Xn, y_, trm, tem, cols, kind=kind, seed=seed)
+        g = M.block_bootstrap(lpn - lpb, weeks(d.anndats[tem]), seed=boot_seed)
+        sst_ = float(((y_[tem] - y_[trm].mean()) ** 2).sum())
+        return {"n_train": int(trm.sum()), "n_test": int(tem.sum()), "log_score_gain": g,
+                "r2_gain": float((((y_[tem] - mb) ** 2).sum() - ((y_[tem] - mn) ** 2).sum()) / sst_), "coef_train": cn}
+
+    rob = {}
+    near = (d.gap.abs() <= 1).to_numpy()
+    rob["match within +-1 day"] = compare(X0, Xt, y, tr & near, te & near)
+    rob["CAR[-1,+1]"] = compare(X0, Xt, d.car_m1_1.to_numpy(dtype=float), tr, te)
+    rob["R1 normal regression"] = compare(X0, Xt, y, tr, te, kind="normal")
+    pz, _ = zs("pos_share", tr)
+    nz, _ = zs("neg_share", tr)
+    rob["positive and negative shares"] = compare(X0, X0.assign(pos=pz.to_numpy(), neg=nz.to_numpy()), y, tr, te,
+                                                  cols=("pos", "neg"))
+    tr2 = (d.anndats <= "2014-12-31").to_numpy()
+    te2 = ((d.anndats >= "2015-01-01") & (d.anndats <= "2018-12-31")).to_numpy()
+    t2, _ = zs("net_tone", tr2)
+    rob["fit 2004-2014, score 2015-2018"] = compare(X0, X0.assign(tone=t2.to_numpy()), y, tr2, te2)
+    rz, _ = zs("raw_net_tone", tr)
+    rob["uncleaned text"] = compare(X0, X0.assign(tone=rz.to_numpy()), y, tr, te)
+    ee_ciks: set[int] = set()
+    if EE_RELEASES.exists():
+        import gzip
+        for f in EE_RELEASES.glob("*/*.json.gz"):
+            try:
+                ee_ciks.add(int(json.loads(gzip.decompress(f.read_bytes()))["cik"]))
+            except Exception:
+                continue
+    if ee_ciks:
+        fresh = (~d.cik.isin(ee_ciks)).to_numpy()
+        rob["excluding the exploratory study's companies"] = {**compare(X0, Xt, y, tr & fresh, te & fresh),
+                                                              "companies_excluded": int(d.cik[~fresh].nunique())}
+    for k, v in rob.items():
+        g = v["log_score_gain"]
+        c = next(iter(v["coef_train"].values()))
+        log(f"tone_sp500: robustness {k}: gain {g['estimate']:+.5f} [{g['lo']:+.5f}, {g['hi']:+.5f}], "
+            f"coef {c['per_sd_bp']:+.1f} bp")
+
+    flow = {"announcements_from_2004_08_23": int(len(base)), "matched": int(base.set_index(["ticker", "pends"]).index.isin(
+                matches.set_index(["ticker", "pends"]).index).sum()),
+            "matched_with_release_text": n_text, "release_text_under_100_words": int(n_text - len(rel)),
+            "analysed": int(len(d)), "train": int(tr.sum()), "test": int(te.sum()), "companies": int(d.ticker.nunique()),
+            "test_weeks": int(np.unique(wk).size)}
+    out = {"sample_flow": flow, "tone_standardisation_train": tone_std, "abnormal_tone_standardisation_train": abn_std,
+           "share_with_abnormal_tone": float(d.abn_tone.notna().mean()), "variants": res, "hypotheses": hyps,
+           "correlations_with_net_tone": corr, "by_year": by_year, "test_deciles": deciles, "robustness": rob,
+           "note": "pre-registered addendum 4 (section K); Loughran-McDonald net tone = 100 x (positive - negative) / "
+                   "words after removing tables, contacts and safe-harbour paragraphs; releases from SEC EDGAR 8-K item 2.02"}
+    write_json(RES / "reaction" / "tone_sp500.json", "tone_sp500", out, experiment_id="EXP-K-tone",
+               config={"train": f"{TONE_START}..2018-12-31", "test": "2019-2025", "dictionary": lm.version,
+                       "model": "R2 Student-t regression, Gibbs 1500 draws after 500, seeds 61/62/63",
+                       "bootstrap": "calendar weeks, 2000 resamples, seeds 71-73", "holm": ["HT1", "HT2", "HT3"],
+                       "min_words": 100, "match_window_days": [-3, 6]},
+               provenance=["ibes", "crsp", "compustat", "sec_8k"])
+    PRIV.mkdir(parents=True, exist_ok=True)
+    keep = ["ticker", "pends", "anndats", "accn", "gap", "cik", "net_tone", "abn_tone", "pos_share", "neg_share",
+            "uncertainty", "n_words", "raw_net_tone", "car_0_1"]
+    d[keep].to_parquet(PRIV / "tone_sp500_events.parquet", index=False)
+    log(f"tone_sp500: done in {time.time() - t0:.0f}s; HT1 {hyps['HT1']['supported']} (gain {ht1['estimate']:+.5f}), "
+        f"HT2 {hyps['HT2']['supported']} (R2 gain {hyps['HT2']['r2_gain']:+.5f}), HT3 {hyps['HT3']['supported']} "
+        f"(gain {ht3['estimate']:+.5f})")
     return out
 
 
@@ -1181,8 +1362,9 @@ def section_pricing_early(ev: pd.DataFrame) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("section", choices=["beat", "surprise", "drivers", "reaction", "tone", "decision", "sensitivity", "samplers",
-                                        "guidance", "pricing", "guidance_early", "pricing_early", "all"])
+    ap.add_argument("section", choices=["beat", "surprise", "drivers", "reaction", "tone", "tone_sp500", "decision",
+                                        "sensitivity", "samplers", "guidance", "pricing", "guidance_early",
+                                        "pricing_early", "all"])
     ap.add_argument("--targets", nargs="*", help="beat: eps_beat rev_beat gm_miss ebitda_beat; surprise: rev eps gm")
     a = ap.parse_args()
     ev = load_events()

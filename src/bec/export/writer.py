@@ -39,6 +39,8 @@ PROVENANCE = {
              "licence": "licensed; only derived statistics are published"},
     "compustat": {"source": "S&P Compustat quarterly via WRDS", "licence": "licensed; only derived statistics are published"},
     "sec": {"source": "SEC EDGAR XBRL companyfacts (data.sec.gov)", "licence": "public domain (US government)"},
+    "sec_8k": {"source": "SEC EDGAR 8-K item 2.02 filings: submissions index and full submission files",
+               "licence": "public domain (US government)"},
     "synthetic": {"source": "simulated with known parameters (bec.data.synthetic)", "licence": "MIT"},
     "user_csv": {"source": "user-supplied CSV import", "licence": "user's own"},
 }
