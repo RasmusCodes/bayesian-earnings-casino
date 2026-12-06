@@ -1,10 +1,10 @@
 {
  "schema": "bec.base_rates_by_year",
  "schema_version": "1.0",
- "generated_at": "2026-12-04T07:22:50Z",
+ "generated_at": "2026-12-06T03:22:22Z",
  "package_version": "0.1.0",
  "model_version": "bec-0.1.0",
- "git_commit": "b97d362eea681dcb8e5ea9f76abfa9eed9582b18",
+ "git_commit": "2197c888ddeb2e9bc01d8f904092f13bd3062330",
  "experiment_id": "EXP-A-base-rates",
  "config": {},
  "config_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",

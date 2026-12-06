@@ -3,7 +3,7 @@
     bec simulate NFLX --expect revenue=13442 eps_gaap=0.67      scenarios for a template company
     bec simulate --history my_history.csv --expect revenue=1000  your own CSV history
     bec beta 9.9 4.1 --record 7/10                               conjugate beat-rate update
-    bec synthetic-demo                                           research models on a synthetic panel (no credentials)
+    bec synthetic-demo [--market naive]                          research code on a synthetic panel (no credentials)
     bec serve [--port 8882]                                      local API (needs the [api] extra)
 """
 from __future__ import annotations
@@ -12,8 +12,6 @@ import argparse
 import json
 import sys
 from pathlib import Path
-
-import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -66,22 +64,12 @@ def cmd_beta(a) -> None:
 
 
 def cmd_synthetic(a) -> None:
-    from .data.synthetic import synthetic_panel
-    from .research import beat_models as BM
-    from .research import metrics as M
-    ev, truth = synthetic_panel(n_companies=a.companies, seed=a.seed)
-    d = BM.target_sample(ev, "rev_beat")
-    mem = d.sp500.to_numpy()
-    counts = BM.company_counts(d, None)
-    p1 = BM.predict_b1(d, None, mem)
-    p3 = BM.predict_b3(d, None, counts)
-    test = (d.anndats >= "2019-01-01").to_numpy() & np.isfinite(p1) & np.isfinite(p3)
-    truth_p = dict(zip(truth["tickers"], truth["p_beat_i"]))
-    pt = d.ticker.map(truth_p).to_numpy()
-    print(f"synthetic panel: {len(ev):,} events, {a.companies} companies (known beat probabilities)")
-    for name, p in (("B1 pooled", p1), ("B3 hierarchical", p3), ("truth", pt)):
-        print(f"  {name:16s} test log loss {M.log_loss(d.y[test], p[test]).mean():.4f}")
-    print("  (the hierarchical model should land between the pooled rate and the truth)")
+    from .research.demo import beat_demo, format_demo, guidance_demo
+    beat = beat_demo(a.companies, a.seed)
+    guide = guidance_demo(a.companies, a.seed, market=a.market)
+    print(format_demo(beat, guide))
+    if a.json:
+        print(json.dumps({"beat": beat, "guidance": guide}, default=float))
 
 
 def cmd_serve(a) -> None:
@@ -108,6 +96,9 @@ def main(argv=None) -> None:
     y = sub.add_parser("synthetic-demo")
     y.add_argument("--companies", type=int, default=200)
     y.add_argument("--seed", type=int, default=0)
+    y.add_argument("--market", choices=["priced", "naive"], default="priced",
+                   help="synthetic market: prices what it knows (b_e = 0) or treats every revision as news (b_e = b_u)")
+    y.add_argument("--json", action="store_true")
     y.set_defaults(fn=cmd_synthetic)
     v = sub.add_parser("serve")
     v.add_argument("--port", type=int, default=8882)

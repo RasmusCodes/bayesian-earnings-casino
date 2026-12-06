@@ -4,8 +4,9 @@
 validation (2015-2018) or test (2019-2025) announcements. Section 9 (guidance revisions) was pre-registered separately
 in `reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md` (commit `286ea64`, 2026-12-03) before any revision model was fitted,
 and section 10 (whether the predictable part of a revision is priced) in `reports/PREREGISTRATION_ADDENDUM_PRICING.md`
-(commit `e832388`, 2026-12-04) before any return was related to a revision. Everything below is reported whatever its
-sign.*
+(commit `e832388`, 2026-12-04) before any return was related to a revision, with its replication on 2005-2014 in
+`reports/PREREGISTRATION_ADDENDUM_PRICING_EARLY.md` (commit `810dda6`, 2026-12-05) before any forecast for those years
+existed. Everything below is reported whatever its sign.*
 
 ## 1. Data and design in one page
 
@@ -266,80 +267,140 @@ What it means:
 
 Whether the predictable part of a revision is already in the price is the subject of section 10.
 
-## 10. Is the predictable part of a guidance revision priced? (section J, pre-registered addendum 2)
+## 10. Is the predictable part of a guidance revision priced? (section J, pre-registered addenda 2 and 3)
 
-**Design** (`reports/PREREGISTRATION_ADDENDUM_PRICING.md`, committed before any return was related to a revision).
-Each of section 9's 4,443 test-period updates has CRSP returns. Its realised direction d (-1 lower, 0 maintain,
-+1 raise) splits into the part G5 could forecast three days earlier, E[d] = P(raise) - P(lower), and the surprise
-u = d - E[d]. Least squares of the announcement return on both: CAR[0,+1] = a + b_e E[d] + b_u u, in percentage
-points, winsorised at the 2004-2018 1st/99th percentiles (-15.7%, +14.4%), with a weekly block bootstrap (2,000
-resamples, 326 weeks). If the market already holds the predictable part, b_e = 0; if it ignored it, b_e = b_u. G5 was
-chosen for its best validation log loss in section 9.
+**Design.** Two pre-registrations: `reports/PREREGISTRATION_ADDENDUM_PRICING.md` for the test years 2019-2025,
+committed before any return was related to a revision, and `reports/PREREGISTRATION_ADDENDUM_PRICING_EARLY.md` for
+2005-2014, committed before any G4 or G5 forecast existed for those years, after the first test came out supported
+only at the margin. The second also fixed the pooled 2005-2025 estimate as the headline, whatever it showed. Each
+guidance update's realised direction d (-1 lower, 0 maintain, +1 raise) splits into the part G5 could forecast three
+days earlier, E[d] = P(raise) - P(lower), and the surprise u = d - E[d]. Least squares of the announcement return on
+both: CAR[0,+1] = a + b_e E[d] + b_u u, in percentage points, winsorised at the 2004-2018 1st/99th percentiles
+(-15.7%, +14.4%), with a weekly block bootstrap (2,000 resamples). If the market already holds the predictable part,
+b_e = 0; if it ignored it, b_e = b_u. G5 was chosen for its best validation log loss in section 9. For 2005-2014 it was
+refitted at each year start with the same code and settings, from earlier revisions only (recomputing it for
+2015-2026 reproduced section 9's stored forecasts exactly).
+
+**Headline: every out-of-sample year with returns, 2005-2025** (14,978 updates, 985 weeks):
 
 | | estimate | 95% interval |
 |---|---|---|
-| b_u, reaction to the surprise | +1.95 | [+1.69, +2.23] |
-| b_e, reaction to the predictable part | -0.79 | [-1.58, -0.003] |
-| b_e - b_u | -2.74 | [-3.60, -1.93] |
-| share anticipated, 1 - b_e / b_u | 141% | [100%, 181%] |
+| b_u, reaction to the surprise | +1.80 | [+1.67, +1.94] |
+| b_e, reaction to the predictable part | -0.61 | [-1.03, -0.19] |
+| b_e - b_u | -2.41 | [-2.87, -1.96] |
+| share anticipated, 1 - b_e / b_u | 134% | [111%, 157%] |
+| G5's calibration slope k (least squares of d on E[d]) | 1.09 | [1.03, 1.15] |
+| b_e implied by that calibration, b_u (1 - k) | -0.17 | [-0.27, -0.06] |
+| the rest, g = b_e - b_u (1 - k) | -0.44 | [-0.86, -0.02] |
+
+**Why the calibration rows.** In any sample, least squares with an intercept gives exactly
+
+  b_e = b_u (1 - k) + g,
+
+where k is the slope of d on E[d] and g is the slope of CAR on E[d] alone. (The normal equation for E[d] reads
+Cov(CAR, E[d]) = b_e Var(E[d]) + b_u Cov(u, E[d]), and Cov(u, E[d]) = (k - 1) Var(E[d]).) A market that prices what
+it knows, CAR = a + b (d - E_m), and knows at least what the forecast knows has g = 0, so b_e = b_u (1 - k): a
+forecast that is too timid (k > 1) makes b_e negative with nothing mispriced, and the share anticipated equals k
+rather than 1. G5 is a little timid, which explains about a quarter of b_e. The remaining g = -0.44 says that companies
+expected to raise do slightly worse at the announcement than companies expected to cut, which a market pricing exactly
+what it knows would not show. Its interval only just excludes zero (p 0.04).
+
+**By period:**
+
+| Period | n | b_e [95%] | b_u | anticipated | calibration slope k | g [95%] |
+|---|---|---|---|---|---|---|
+| 2005-2014 (addendum 3) | 7,538 | -0.54 [-1.18, +0.03] | 1.67 | 133% | 1.03 | -0.50 [-1.11, +0.09] |
+| 2015-2018 (validation) | 2,997 | -0.65 [-1.40, +0.19] | 1.93 | 134% | 1.30 | -0.08 [-0.83, +0.71] |
+| 2019-2025 (addendum 2) | 4,443 | -0.79 [-1.58, -0.003] | 1.95 | 141% | 1.09 | -0.61 [-1.35, +0.16] |
+| **pooled 2005-2025** | 14,978 | **-0.61 [-1.03, -0.19]** | 1.80 | 134% | 1.09 | -0.44 [-0.86, -0.02] |
+
+The periods agree: b_e(2005-2014) - b_e(2019-2025) = +0.25 [-0.70, +1.16] (independent weekly bootstraps; the two
+periods share no week). The reaction to the surprise was a little smaller in the earlier years (b_u difference -0.28
+[-0.61, +0.06]). In 2015-2018 the forecast's timidity (k = 1.30) accounts for almost all of b_e.
 
 | | Hypothesis | Result |
 |---|---|---|
-| HJ1 | b_e is not zero (two-sided) | **supported, at the margin and in the "over-anticipated" direction**: -0.79 [-1.58, -0.003], Holm p 0.048 |
-| HJ2 | b_e < b_u | **supported**: -2.74 [-3.60, -1.93], one-sided 95% bound -2.03, Holm p < 0.001 |
+| HJ1 | b_e is not zero, 2019-2025 (two-sided) | **supported, at the margin**: -0.79 [-1.58, -0.003], Holm p 0.048 |
+| HJ2 | b_e < b_u, 2019-2025 | **supported**: -2.74 [-3.60, -1.93], one-sided 95% bound -2.03, Holm p < 0.001 |
+| HJ3 | b_e is not zero, 2005-2014 (two-sided) | **not supported**: -0.54 [-1.18, +0.03], Holm p 0.067 |
+| HJ4 | b_e < b_u, 2005-2014 | **supported**: -2.22 [-2.89, -1.58], one-sided 95% bound -1.71, Holm p < 0.001 |
 
-The stated expectation for HJ1 was "not supported". It is supported by the pre-registered rule, but barely: the
-bootstrap p of 0.048 carries a Monte Carlo error of about +-0.005, and week-clustered standard errors (a check added
-after the run) give p 0.043. The predictable part does not earn a positive announcement return; if anything it earns
-a negative one.
+The stated expectation was "not supported" for HJ1 and HJ3 and "supported" for HJ2 and HJ4. HJ1 came out supported by
+the pre-registered rule, but barely: the bootstrap p of 0.048 carries a Monte Carlo error of about +-0.005, and
+week-clustered standard errors (a check added after that run) give p 0.043. HJ3 came out as expected. With the pooled
+estimate: the predictable part of a revision earns no positive announcement return in any period and a slightly
+negative one overall, about a quarter of which is the forecast's timidity.
 
-Robustness, all fixed in the addendum (CAR in percentage points per unit of direction):
+Robustness, all fixed in the addenda (b_e, CAR in percentage points per unit of direction):
 
-| Specification | n | b_e [95%] | b_u | anticipated |
-|---|---|---|---|---|
-| **pre-registered**: G5, CAR[0,+1] winsorised | 4,443 | -0.79 [-1.58, -0.003] | 1.95 | 141% |
-| CAR[-1,+1] | 4,443 | -0.58 [-1.35, +0.19] | 2.00 | 129% |
-| unwinsorised CAR[0,+1] | 4,443 | -0.83 [-1.66, -0.01] | 2.10 | 140% |
-| adding the quarter's EPS and revenue surprises | 4,443 | -1.35 [-2.12, -0.61] | 1.64 | 183% |
-| E[d] from G2 (the company's own record only) | 4,443 | -0.68 [-1.58, +0.22] | 1.75 | 139% |
-| E[d] from G4 (ordered logit) | 4,443 | -0.90 [-1.73, -0.08] | 1.94 | 146% |
-| validation years 2015-2018 | 2,997 | -0.65 [-1.40, +0.19] | 1.93 | 134% |
+| Specification | 2005-2014 | 2019-2025 |
+|---|---|---|
+| **pre-registered**: G5, CAR[0,+1] winsorised | -0.54 [-1.18, +0.03] | -0.79 [-1.58, -0.003] |
+| CAR[-1,+1] | -0.52 [-1.15, +0.16] | -0.58 [-1.35, +0.19] |
+| unwinsorised CAR[0,+1] | -0.57 [-1.27, +0.12] | -0.83 [-1.66, -0.01] |
+| adding the quarter's EPS and revenue surprises | -1.11 [-1.66, -0.50] | -1.35 [-2.12, -0.61] |
+| E[d] from G2 (the company's own record only) | +0.23 [-0.38, +0.80] | -0.68 [-1.58, +0.22] |
+| E[d] from G4 (ordered logit) | -0.50 [-1.10, +0.15] | -0.90 [-1.73, -0.08] |
+| excluding 2008-2009 | -0.15 [-0.75, +0.46] | - |
 
-Raises and cuts separately: an unexpected cut costs -2.56 [-3.01, -2.14] and an unexpected raise earns +1.49
-[+1.11, +1.89], a 1.7-to-1 asymmetry; the predictable parts, -1.25 [-3.20, +0.73] for P(raise) and -0.16
-[-3.59, +3.21] for P(lower), are too noisy to say which side carries the negative b_e.
+The estimate is negative in 12 of 13 cells, but 8 of the 13 intervals include zero. On 2005-2014 it leans on the crisis years
+(-0.15 without 2008-2009) and turns positive with the company's own record as the forecast (G2). Holding the quarter's
+own surprises fixed makes it more negative in both periods. The anticipated share on 2005-2014 is 109-188% across the
+specifications, except G2 (85%).
 
-Descriptive, test years, quintiles of E[d] with cutoffs from the validation years (more updates fall in the top
+Raises and cuts separately: an unexpected cut costs -1.73 [-2.07, -1.40] in 2005-2014 and -2.56 [-3.01, -2.14] in
+2019-2025, an unexpected raise earns +1.63 [+1.36, +1.92] and +1.49 [+1.11, +1.89]. The predictable parts (P(raise):
+-0.49 [-1.45, +0.52] and -1.25 [-3.20, +0.73]; P(lower): +0.68 [-1.86, +3.14] and -0.16 [-3.59, +3.21]) are too noisy
+to say which side carries the negative b_e.
+
+Descriptive, quintiles of E[d] with cutoffs from the validation years (more test-period updates fall in the top
 quintile because raises became more common after 2018):
 
 | Quintile | mean E[d] | raised | lowered | mean CAR[0,+1] (se) | consensus above previous guidance | n |
 |---|---|---|---|---|---|---|
+| **2005-2014** | | | | | | |
+| 1 | -0.07 | 20% | 31% | +0.25% (0.14) | 39% | 1,483 |
+| 2 | 0.13 | 29% | 21% | +0.10% (0.12) | 58% | 1,590 |
+| 3 | 0.23 | 37% | 16% | -0.27% (0.13) | 66% | 1,431 |
+| 4 | 0.34 | 47% | 15% | -0.14% (0.14) | 75% | 1,455 |
+| 5 | 0.53 | 62% | 9% | -0.05% (0.12) | 84% | 1,579 |
+| **2019-2025** | | | | | | |
 | 1 | -0.10 | 19% | 34% | +0.20% (0.20) | 42% | 716 |
 | 2 | 0.13 | 29% | 26% | +0.07% (0.23) | 49% | 564 |
 | 3 | 0.24 | 41% | 22% | +0.16% (0.23) | 54% | 599 |
 | 4 | 0.35 | 49% | 17% | -0.08% (0.19) | 68% | 866 |
 | 5 | 0.54 | 66% | 11% | -0.29% (0.14) | 77% | 1,698 |
 
+How predictable revisions were in 2005-2014 (descriptive; S&P members with all three forecasts, n 7,539): log loss
+G2 0.9901, G5 0.9911, G4 1.0002, against 1.0986 for one third each. In the earlier years the company's own record did
+as well as the model with features, which pulled ahead from 2015 (G5 0.9727 vs G2 0.9806 in 2015-2018, 0.9578 vs
+0.9693 in 2019-2025; section 9).
+
 What it means:
 
-* **The market prices the forecastable part of guidance.** Prices move with the surprise in a revision (about +1.95
-  percentage points per unit of direction) and not with what public information predicted. The same holds for beats
-  (section 6): the habit that makes a revision predictable is public, and the price already reflects it.
-* **More than priced, possibly.** The share anticipated is above 100% in every specification. If the market expected
-  k times the model's predictable direction, the reaction would be b (d - k E[d]) = b u + b (1 - k) E[d], so
-  k = 1 - b_e / b_u, about 1.4. Companies expected to raise go into the announcement with a higher bar than the model
-  sets; with the quarter's own surprises held fixed, they earn even less (-1.35). This is a reading, not a test:
-  compensation for risk or other news correlated with E[d] would give the same sign.
-* **Analysts lean the same way.** The consensus at the announcement already sits above the previous guidance for 77%
-  of the top quintile and 42% of the bottom one (rank correlation of the implied revision with E[d] 0.27; median
-  implied revision -1.7 to +2.2 bp of the share price from bottom to top quintile).
+* **The market prices the forecastable part of guidance, over 21 years.** Prices move with the surprise in a revision
+  (+1.80 percentage points per unit of direction, pooled) and not positively with what public information predicted,
+  in any period. The same holds for beats (section 6): the habit that makes a revision predictable is public, and the
+  price already reflects it.
+* **"More than priced" is mostly not about the market.** The share anticipated is above 100% in every period, which
+  this section first read as a market whose bar for a likely raiser sits above the model's. Part of it is the forecast:
+  G5 is slightly timid (k = 1.09 pooled, 1.30 in 2015-2018), and a timid forecast makes b_e negative in a market that
+  prices exactly what it knows. The remainder, g = -0.44 pooled, is marginal, and on 2005-2014 it leans on 2008-2009.
+  This is a reading, not a test: compensation for risk or other news correlated with E[d] would give the same sign.
+* **Analysts lean the same way.** The consensus at the announcement already sits above the previous guidance for
+  77-84% of the top quintile and 39-42% of the bottom one (rank correlation of the implied revision with E[d] 0.31 in
+  2005-2014 and 0.27 in 2019-2025; median implied revision -2.8 to +5.8 and -1.7 to +2.2 bp of the share price from
+  bottom to top quintile).
 * **Not worth trading.** Going long the top quintile and short the bottom one against the S&P 500 over the two
-  reaction days (descriptive, not a hypothesis): 2,414 trades, net Sharpe -0.70 (Newey-West t -1.85), gross Sharpe
-  -0.57, mean round-trip cost 0.069%. Both legs lost: the longs returned -0.31% and the shorted stocks +0.19%.
-* **No drift either** (exploratory): CAR[+2,+61] on the same two parts, n 4,241: b_e +0.46 [-1.22, +2.04], b_u -0.10
-  [-0.64, +0.45]. Neither part predicts the next three months.
-* **Context** (exploratory): mean CAR[0,+1] was -2.53% after a cut (n 849), -0.11% after a maintain (1,513) and +0.97%
-  after a raise (2,081).
+  reaction days (descriptive, not a hypothesis) lost in both periods: 2005-2014, 3,062 trades, net Sharpe -0.59
+  (Newey-West t -1.86), gross -0.36, mean round-trip cost 0.103%; 2019-2025, 2,414 trades, net Sharpe -0.70 (t -1.85),
+  gross -0.57, cost 0.069%. In both periods the longs returned less than the shorted stocks (-0.06% vs +0.27% and
+  -0.31% vs +0.19%).
+* **No drift either** (exploratory): CAR[+2,+61] on the same two parts gives b_u +0.13 [-0.20, +0.46] (2005-2014) and
+  -0.10 [-0.64, +0.45] (2019-2025), and b_e -1.28 [-2.55, +0.04] and +0.46 [-1.22, +2.04]: opposite signs, both
+  intervals including zero.
+* **Context** (exploratory): mean CAR[0,+1] was -1.87% after a cut (n 1,392), -0.26% after a maintain (3,207) and
+  +1.12% after a raise (2,939) in 2005-2014; -2.53% (849), -0.11% (1,513) and +0.97% (2,081) in 2019-2025.
 
 ## 11. Outcome-only extension: 2026 announcements
 
@@ -382,6 +443,15 @@ of a drifting base rate.
   for b_e (p 0.043 and 0.014) as a check on the bootstrap, and the median of the analysts' implied revision next to its
   pre-registered mean. The mean is meaningless here: three of 4,308 test-period updates imply a revision of more than
   50% of the share price (the largest 958 times the price), where guidance and consensus are on different bases.
+* **Section J on 2005-2014 (addendum 3)**: the addendum (`810dda6`) was committed before any G4 or G5 forecast existed
+  for those years, and the code (`2197c88`) after it and before any run. The forecast step, which involves no returns,
+  ran first; its check found the recomputed 2015-2026 G2, G3 and G5 forecasts identical to section 9's (largest
+  difference 0). The test code was then dry-run on placebo returns (every CAR replaced by noise, outputs discarded) and
+  run once on real returns. That run reproduced section J's 2015-2025 estimates, winsorisation bounds and quintile
+  cutoffs exactly. Noticed after the run, not pre-registered: the gap between b_e and b_u (1 - k) is algebraically the
+  slope of CAR on E[d] alone (it matched to six decimals). This is a property of least squares, not an extra test. The
+  G4 forecasts for 2009 rest on a fit with R-hat 1.046 and bulk ESS 71 at section 9's run length (2 chains x 400
+  draws; every other year R-hat <= 1.017, ESS >= 212); G4 enters only as a robustness check.
 * **Known biases**: current (not point-in-time) GICS sectors in B4's sector effects; I/B/E/S announcement times;
   monthly rather than final consensus. Costs ignore the index hedge.
 * **What would change the conclusions**: a forecast that uses information *not* already public at the origin

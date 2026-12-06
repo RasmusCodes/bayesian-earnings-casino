@@ -46,7 +46,8 @@ def strip_beat(doc: dict) -> dict:
 
 def main() -> None:
     research = {"preregistration_commit": "47a3ac9", "preregistration_addendum_commit": "286ea64",
-                "preregistration_addendum2_commit": "e832388", "sections": {}}
+                "preregistration_addendum2_commit": "e832388", "preregistration_addendum3_commit": "810dda6",
+                "sections": {}}
     beat = {}
     for t in ("eps_beat", "rev_beat", "gm_miss", "ebitda_beat"):
         doc = load(f"beat/{t}.json")
@@ -88,7 +89,8 @@ def main() -> None:
                       ("priors_sensitivity", "sensitivity/prior_sensitivity.json"),
                       ("samplers", "samplers/sampler_comparison.json"), ("driver_priors", "priors/driver_priors.json"),
                       ("guidance", "guidance/guidance_revisions.json"), ("guidance_shares_by_year", "guidance/shares_by_year.json"),
-                      ("guidance_pricing", "pricing/guidance_pricing.json")):
+                      ("guidance_pricing", "pricing/guidance_pricing.json"),
+                      ("guidance_pricing_early", "pricing/guidance_pricing_early.json")):
         doc = load(rel)
         if doc:
             research[name] = doc["payload"]
@@ -120,6 +122,9 @@ def main() -> None:
     ph = research.get("guidance_pricing", {}).get("hypotheses", {})
     add("HJ1", "J. is the predictable part priced? (addendum 2)", ph.get("HJ1"), "estimate", "CAR pp per unit of expected direction")
     add("HJ2", "J. is the predictable part priced? (addendum 2)", ph.get("HJ2"), "estimate", "b_e - b_u, CAR pp")
+    pe = research.get("guidance_pricing_early", {}).get("hypotheses", {})
+    add("HJ3", "J. the same test on 2005-2014 (addendum 3)", pe.get("HJ3"), "estimate", "CAR pp per unit of expected direction")
+    add("HJ4", "J. the same test on 2005-2014 (addendum 3)", pe.get("HJ4"), "estimate", "b_e - b_u, CAR pp")
     research["hypotheses"] = hyps
     # RTS quant terminal SDK format: explicit out-of-sample status, costs, period and verdict per hypothesis
     import datetime as _dt
@@ -130,9 +135,11 @@ def main() -> None:
                     "logged": _dt.datetime.now().isoformat(timespec="seconds"), "oos": oos,
                     "costs": "stated" if hy["id"] in ("H8", "H9") else "not applicable",
                     "result_kind": "historical_backtest" if hy["id"] in ("H8", "H9") else "out_of_sample_forecast",
-                    "period": "2019-2025 test (pre-registered" + (", addendum 286ea64" if hy["id"].startswith("HG") else "")
-                              + (", addendum 2 e832388" if hy["id"].startswith("HJ") else "")
-                              + ", validation 2015-2018)", "hypothesis": hy["id"],
+                    "period": ("2005-2014, years before the validation period (pre-registered, addendum 3 810dda6)"
+                               if hy["id"] in ("HJ3", "HJ4") else
+                               "2019-2025 test (pre-registered" + (", addendum 286ea64" if hy["id"].startswith("HG") else "")
+                               + (", addendum 2 e832388" if hy["id"].startswith("HJ") else "")
+                               + ", validation 2015-2018)"), "hypothesis": hy["id"],
                     "verdict": "supported" if hy["supported"] else "not supported",
                     "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"})
     (RES / "rts_experiments.json").write_text(json.dumps(_clean(rts), indent=1) + "\n", encoding="utf-8")

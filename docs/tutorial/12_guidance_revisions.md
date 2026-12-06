@@ -172,11 +172,30 @@ $$\mathrm{CAR} = a + b_e\,E[d] + b_u\,u + e .$$
 
 Two benchmarks pin down the reading. A market that already holds the predictable part reacts only to the surprise:
 $b_e = 0$. A market that ignored the forecast reacts to the realised direction whatever was expected:
-$\mathrm{CAR} = a + b\,d = a + b\,E[d] + b\,u$, so $b_e = b_u$. More generally, if the market expected $k$ times the
-model's direction, the reaction is $b\,(d - k\,E[d]) = b\,u + b\,(1 - k)\,E[d]$, so the **share anticipated**
-$k = 1 - b_e/b_u$ is 0 for the naive market, 1 for a market that knows exactly what the model knows, and above 1 for a
-market whose expectation runs ahead of the model. When the forecast is calibrated, $u$ is uncorrelated with $E[d]$, so
-$b_e$ is also the slope of the return on $E[d]$ alone.
+$\mathrm{CAR} = a + b\,d = a + b\,E[d] + b\,u$, so $b_e = b_u$. The **share anticipated** $1 - b_e/b_u$ is 0 for the
+naive market and 1 for a market that holds the predictable part.
+
+**A timid forecast moves $b_e$ by itself.** The benchmark $b_e = 0$ assumes the forecast is calibrated. Write $k$ for
+its calibration slope, the least-squares slope of $d$ on $E[d]$; $k > 1$ means realised directions spread out more than
+the forecast says (a timid forecast). The normal equation for $E[d]$ in the regression above reads
+$\mathrm{Cov}(\mathrm{CAR}, E[d]) = b_e \mathrm{Var}(E[d]) + b_u \mathrm{Cov}(u, E[d])$, and
+$\mathrm{Cov}(u, E[d]) = \mathrm{Cov}(d, E[d]) - \mathrm{Var}(E[d]) = (k - 1)\,\mathrm{Var}(E[d])$, so in any sample
+
+$$b_e = b_u\,(1 - k) + g, \qquad g = \frac{\mathrm{Cov}(\mathrm{CAR}, E[d])}{\mathrm{Var}(E[d])},$$
+
+with $g$ the slope of the return on $E[d]$ alone. If the market prices what it knows,
+$\mathrm{CAR} = a + b\,(d - E_m)$, and knows at least what the forecast knows, then $d - E_m$ is uncorrelated with
+$E[d]$: $g = 0$ and $b_e = b_u (1 - k)$, so the share anticipated equals $k$, not 1. A timid forecast makes $b_e$
+negative with nothing mispriced. Only $g$, the part of $b_e$ that calibration does not explain, says the market
+anticipated more ($g < 0$) or less ($g > 0$) than it could know (`research/guidance_pricing.py::calibration_check`,
+which bootstraps $k$ and $g$ from the same resampled weeks).
+
+**Known-answer example.** `bec synthetic-demo` plants a market that prices what it knows ($b_u = 2$; revision habits
+from a Dirichlet population, tilted by a public consensus signal) and runs the regression with three forecasts: the
+true probabilities ($k$ 0.98, $b_e$ +0.06 $[-0.18, 0.28]$), G5 ($k$ 0.98, $b_e$ -0.06 $[-0.32, 0.20]$), and the truth
+shrunk halfway to its average ($k$ 1.97, $b_e$ -1.84 $[-2.29, -1.30]$, against $b_u (1 - k) = -1.88$, so
+$g = +0.04$). With `--market naive` the synthetic market treats every revision as news and $b_e$ comes out at
+$b_u = 2$ for every forecast, with a positive $g$ (`tests/test_synthetic_guidance.py`).
 
 **Inference without refitting on re-stacked rows.** Returns of announcements in the same week move together, so the
 bootstrap resamples whole calendar weeks. Least squares needs only $X^\top X$ and $X^\top y$, and both are sums over
@@ -184,13 +203,15 @@ weeks: a resample that draws week $w$ $k_w$ times has $X^\top X = \sum_w k_w X_w
 $X^\top y = \sum_w k_w X_w^\top y_w$. Computing the per-week sums once turns each of the 2,000 refits into a 3 x 3
 solve (`research/guidance_pricing.py::bootstrap_ols`, tested against a regression on the re-stacked rows).
 
-**What the data said** (test years 2019-2025, 4,443 updates, CAR[0,+1] in percentage points): $b_u = +1.95$
-$[1.69, 2.23]$ and $b_e = -0.79$ $[-1.58, -0.003]$, so the share anticipated is 1.41 $[1.00, 1.81]$. Prices react to
-the surprise and not to the forecastable part, which if anything earns a small negative return: the market's bar
-for a likely raiser sits above the model's. The negative sign holds in every robustness check, but the interval
-includes zero in three of six. Buying the likeliest raisers and shorting the likeliest cutters lost money (net Sharpe
--0.70). Same lesson as for beats in chapter 11: public information about the coming news is already in the price.
-Details: `reports/RESEARCH_REPORT.md`, section 10.
+**What the data said** (CAR[0,+1] in percentage points). Over every out-of-sample year with returns, 2005-2025
+(14,978 updates; the pooled estimate was pre-registered as the headline): $b_u = +1.80$ $[1.67, 1.94]$ and
+$b_e = -0.61$ $[-1.03, -0.19]$, a share anticipated of 1.34. G5 is a little timid, $k = 1.09$ $[1.03, 1.15]$, which
+accounts for $b_u (1 - k) = -0.17$; the rest, $g = -0.44$ $[-0.86, -0.02]$, is marginal. Period by period $b_e$ was
+-0.54 in 2005-2014 (interval $[-1.18, 0.03]$, so the pre-registered replication HJ3 was not supported, as expected),
+-0.65 in 2015-2018 and -0.79 in 2019-2025 (interval $[-1.58, -0.003]$); the periods agree. Prices react to the
+surprise and not to the forecastable part. Buying the likeliest raisers and shorting the likeliest cutters lost money
+in both 2005-2014 and 2019-2025 (net Sharpe -0.59 and -0.70). Same lesson as for beats in chapter 11: public
+information about the coming news is already in the price. Details: `reports/RESEARCH_REPORT.md`, section 10.
 
 ## Assumptions and limits
 

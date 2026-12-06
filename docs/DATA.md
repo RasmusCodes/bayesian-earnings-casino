@@ -8,7 +8,7 @@
 | Compustat via WRDS | quarterly line items for population priors | your WRDS account | licensed | **no** - only aggregate prior parameters |
 | SEC EDGAR 8-K item 2.02 press releases | text of earnings releases for the tone study (semiconductor companies) | read from a local cache (`BEC_RELEASES_DIR`, format in `bec/reaction/tone.py`) | public domain | no - only tone statistics |
 | Loughran-McDonald master dictionary | positive / negative / uncertainty word lists | download from sraf.nd.edu, `BEC_LM_DICTIONARY` or `data/raw/lm/` | free for academic use | no |
-| Synthetic | panels with known answers | `bec.data.synthetic` | MIT | generated on demand |
+| Synthetic | panels with known answers: beat probabilities, surprises, guidance revisions and how prices react to them | `bec.data.synthetic` | MIT | generated on demand |
 | Your CSVs | history, expectations (e.g. your own consensus), events | `bec.data.csv_provider` | yours | never committed by the code |
 
 ## WRDS pull (`scripts/pull_wrds.py`, `bec/data/wrds.py`)

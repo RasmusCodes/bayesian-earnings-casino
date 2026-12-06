@@ -15,7 +15,7 @@ NumPyro).
 
 **Live terminal:** <https://rasmuscodes.github.io/projects/earnings-casino/> - the engine runs in your browser.
 
-## Findings (pre-registered; test period 2019-2025, out of sample)
+## Findings (pre-registered; out of sample, test period 2019-2025 unless stated)
 
 | | Hypothesis | Result |
 |---|---|---|
@@ -32,9 +32,12 @@ NumPyro).
 | HG2 | Bayesian ordered logit with features (HMC) beats that hierarchy | **supported**: 0.9810 vs 0.9941, -0.013 [-0.023, -0.003] |
 | HJ1 | The predictable part of a guidance revision still moves the announcement return (two-sided) | **supported, barely, in the "over-anticipated" direction**: -0.79 pp per unit [-1.58, -0.003] |
 | HJ2 | Prices react less to the predictable part of a revision than to its surprise | **supported**: -2.74 pp [-3.60, -1.93] |
+| HJ3 | HJ1 on 2005-2014, years no forecast had touched (7,538 updates) | **not supported**, as expected in advance: -0.54 pp [-1.18, +0.03], Holm p 0.067 |
+| HJ4 | HJ2 on 2005-2014 | **supported**: -2.22 pp [-2.89, -1.58] |
 
 HG1-HG2 come from an addendum pre-registered before any guidance-revision model was fitted; HJ1-HJ2 from a second
-addendum committed before any return was related to a revision.
+addendum committed before any return was related to a revision; HJ3-HJ4 from a third, committed before any forecast
+existed for 2005-2014, which also fixed the pooled 2005-2025 estimate as the headline.
 
 What it means:
 
@@ -54,12 +57,16 @@ What it means:
   ordered structure gave the best model (multinomial logit 0.958 vs ordered logit 0.981): a company's habit and its
   beat record make raises likelier without making cuts rarer, which one slope along lower < maintain < raise cannot
   express.
-* **The predictable part of a revision is priced, if anything more than priced.** Splitting each revision into what
-  the model forecast three days earlier and the surprise, the announcement return moves with the surprise (+1.95
-  percentage points per unit of direction) and not with the forecastable part (-0.79, interval -1.58 to -0.003): the
-  market anticipated about 140% of it. Analysts' consensus already sits above the previous guidance for 77% of the
-  likeliest raisers. Buying the likeliest raisers and shorting the likeliest cutters lost money (net Sharpe -0.70).
-  The negative sign is fragile: three of six robustness checks put zero inside the interval.
+* **The predictable part of a revision is priced, if anything slightly more than priced.** Split each revision into
+  what the model forecast three days earlier and the surprise. Across all 14,978 out-of-sample updates (2005-2025, the
+  pre-registered headline), the announcement return moves with the surprise (+1.80 percentage points per unit of
+  direction, interval +1.67 to +1.94) and not with the forecastable part (-0.61, interval -1.03 to -0.19). A quarter
+  of that negative number is the forecast's own timidity: realised directions move 1.09 per unit of forecast, which
+  alone gives -0.17 in a market that prices exactly what it knows. The rest, -0.44 (-0.86 to -0.02), is the plain
+  slope of the return on the forecast, only just outside noise. On 2005-2014 alone the estimate is -0.54 and not
+  significant (HJ3); without 2008-2009 it is -0.15. Analysts' consensus already sits above the previous guidance for
+  about four in five of the likeliest raisers. Buying the likeliest raisers and shorting the likeliest cutters lost
+  money in both periods (net Sharpe -0.59 in 2005-2014, -0.70 in 2019-2025).
 * **Management tone adds nothing measurable.** Loughran-McDonald tone of 3,170 semiconductor earnings releases, matched
   to 1,458 announcements: +36 bp per standard deviation over the full sample (interval -1 to +78 bp), no out-of-sample
   gain once the numbers and guidance are known (exploratory).
@@ -70,8 +77,9 @@ What it means:
 
 Full write-up: [`reports/RESEARCH_REPORT.md`](reports/RESEARCH_REPORT.md). Pre-registration:
 [`reports/PREREGISTRATION.md`](reports/PREREGISTRATION.md) (committed as `47a3ac9` before any model saw 2015-2025)
-and its two addenda: guidance revisions [`reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md`](reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md)
-(`286ea64`) and their pricing [`reports/PREREGISTRATION_ADDENDUM_PRICING.md`](reports/PREREGISTRATION_ADDENDUM_PRICING.md) (`e832388`).
+and its three addenda: guidance revisions [`reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md`](reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md)
+(`286ea64`), their pricing [`reports/PREREGISTRATION_ADDENDUM_PRICING.md`](reports/PREREGISTRATION_ADDENDUM_PRICING.md) (`e832388`)
+and the same pricing test on 2005-2014 [`reports/PREREGISTRATION_ADDENDUM_PRICING_EARLY.md`](reports/PREREGISTRATION_ADDENDUM_PRICING_EARLY.md) (`810dda6`).
 
 ## Company templates
 
@@ -88,17 +96,21 @@ with a 5-line YAML file (`templates/companies/_TEMPLATE.yaml`).
 ```bash
 python -m venv .venv && .venv/Scripts/activate      # Windows; source .venv/bin/activate elsewhere
 pip install -r requirements.txt && pip install --no-deps -e .
-pytest                                              # 58 tests, synthetic and public data only
-bec synthetic-demo                                  # research models on a panel with known answers
+pytest                                              # 64 tests, synthetic and public data only
+bec synthetic-demo                                  # beat, guidance and pricing code on a panel with planted answers
 bec simulate NFLX --expect revenue=13442 eps_gaap=0.67
 bec beta 9.9 4.1 --record 7/10                      # conjugate beat-rate update
 bec serve                                           # local API at http://127.0.0.1:8882/docs
 python -m http.server 8881 --directory web          # the terminal, offline
 ```
 
+Without WRDS, `bec synthetic-demo` runs the beat models, the guidance-revision models and the pricing regression end to
+end on a synthetic panel whose answers are known (the market either prices what it knows, b_e = 0, or treats every
+revision as news with `--market naive`, b_e = b_u), and shows how a timid forecast pushes b_e below zero.
+
 Rebuilding the research needs your own WRDS account (`pip install -r requirements-wrds.txt`):
-`scripts/pull_wrds.py` -> `build_panel.py` -> `run_research.py all` (then `guidance` and `pricing`; `drivers` and
-`tone` are the exploratory sections) -> `build_priors.py` -> `build_templates.py` ->
+`scripts/pull_wrds.py` -> `build_panel.py` -> `run_research.py all` (then `guidance`, `pricing`, `guidance_early` and
+`pricing_early`; `drivers` and `tone` are the exploratory sections) -> `build_priors.py` -> `build_templates.py` ->
 `export_web.py` -> `make_parity_cases.py`. Everything is seeded and resumable; `docs/DATA.md` documents every rule.
 
 ## What is in the repository

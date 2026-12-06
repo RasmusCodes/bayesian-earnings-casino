@@ -14,7 +14,8 @@ piecewise-linear reaction with Student-t noise. A slow upward drift in the popul
 mimic the rising beat rates seen in real data.
 
 ``synthetic_panel`` returns a DataFrame with the same column names as ``bec.data.panel.build_panel`` (only the
-columns the research uses), plus a ``truth`` dict.
+columns the research uses), plus a ``truth`` dict. ``add_guidance`` adds full-year guidance revisions with known
+probabilities and an announcement return that prices them (the test bed for sections I and J).
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-__all__ = ["synthetic_panel"]
+__all__ = ["synthetic_panel", "add_guidance"]
 
 
 def synthetic_panel(n_companies: int = 300, start: str = "2004-01-01", n_quarters: int = 88, seed: int = 0,
@@ -73,3 +74,63 @@ def synthetic_panel(n_companies: int = 300, start: str = "2004-01-01", n_quarter
     truth = {"mu_i": mu_i, "sigma_i": sig_i, "p_beat_i": stats.t.cdf(mu_i / sig_i, nu), "mu0": mu0, "tau": tau,
              "m": m, "omega": omega, "nu": nu, "reaction": reaction, "tickers": [f"SYN{i:03d}" for i in range(n_companies)]}
     return df.sort_values(["anndats", "ticker"]).reset_index(drop=True), truth
+
+
+def add_guidance(ev: pd.DataFrame, seed: int = 0, alpha: tuple[float, float, float] = (1.5, 4.0, 2.5),
+                 signal: float = 0.8, share_guiding: float = 0.6, b_u: float = 2.0,
+                 market: str = "priced") -> tuple[pd.DataFrame, dict]:
+    r"""Full-year EPS guidance revisions with known probabilities, and an announcement return that reacts to them.
+
+    A share of the companies guide at every announcement. Company *i*'s revision habit over (lower, maintain, raise)
+    is :math:`\theta_i \sim \mathrm{Dir}(\alpha)`, the hierarchical model that G3 fits. A public signal :math:`z`,
+    known before the forecast origin (the three-month consensus revision, through ``eps_lag_meanest``), tilts it:
+    :math:`P(k) \propto \theta_{ik}\, e^{\,\mathrm{signal}\cdot z\,(k-1)}`. The market knows :math:`\theta_i` and
+    :math:`z`, so its expectation of the direction is :math:`E_m = P(\text{raise}) - P(\text{lower})`.
+
+    * ``market="priced"``: CAR[0,+1] gains :math:`b_u (d - E_m)` percentage points. Section J's regression then
+      gives :math:`b_e = 0` with the true probabilities and :math:`b_u (1 - k)` with a forecast whose calibration
+      slope is *k* (:mod:`bec.research.guidance_pricing`).
+    * ``market="naive"``: CAR[0,+1] gains :math:`b_u d`, a market that treats every revision as news
+      (:math:`b_e = b_u`).
+
+    Analysts' full-year consensus anticipates half of the expected revision. The true probabilities are kept in
+    ``true_p_lower``, ``true_p_maintain`` and ``true_p_raise``.
+    """
+    if market not in ("priced", "naive"):
+        raise ValueError("market must be 'priced' or 'naive'")
+    rng = np.random.default_rng([seed, 7])
+    out = ev.copy()
+    tickers = np.unique(out.ticker.to_numpy())
+    idx = np.searchsorted(tickers, out.ticker.to_numpy())
+    theta = rng.dirichlet(alpha, size=tickers.size)
+    guides = rng.random(tickers.size) < share_guiding
+    n = len(out)
+    z = rng.standard_normal(n)
+    logit = np.log(theta[idx]) + signal * z[:, None] * np.array([-1.0, 0.0, 1.0])
+    P = np.exp(logit - logit.max(axis=1, keepdims=True))
+    P /= P.sum(axis=1, keepdims=True)
+    y = (rng.random(n)[:, None] > np.cumsum(P, axis=1)[:, :2]).sum(axis=1)       # 0 lower, 1 maintain, 2 raise
+    d = y - 1.0
+    em = P[:, 2] - P[:, 0]
+    g = guides[idx]
+    price = out.price_origin.to_numpy(dtype=float)
+    prev = np.round(0.048 * price, 2)                                             # previous guidance midpoint
+    step = np.maximum(0.02, np.round(0.002 * price, 2))                           # well beyond the half-cent threshold
+    new = prev + d * step
+    cons = prev + 0.5 * step * em                                                 # consensus at the announcement
+    nan = np.full(n, np.nan)
+    out["fy_eps_prev_guide_mid"] = np.where(g, prev, nan)
+    out["fy_eps_guide_mid"] = np.where(g, new, nan)
+    out["fy_eps_guide_rev"] = np.where(g, (new - prev) / price, nan)
+    out["fy_eps_guide_surp"] = np.where(g, (new - cons) / price, nan)
+    out["eps_lag_meanest"] = out.eps_meanest - 0.002 * price * z                  # rev3m = 0.002 z
+    news = d - em if market == "priced" else d
+    out["car_0_1"] = out.car_0_1 + np.where(g, b_u / 100.0 * news, 0.0)
+    out["car_m1_1"] = out.car_0_1 + 0.01 * rng.standard_normal(n)
+    out["car_post"] = 0.08 * rng.standard_t(4, size=n) / np.sqrt(2.0)
+    for k, lab in enumerate(("lower", "maintain", "raise")):
+        out[f"true_p_{lab}"] = np.where(g, P[:, k], nan)
+    truth = {"alpha": list(alpha), "signal": signal, "share_guiding": share_guiding, "b_u": b_u, "market": market,
+             "b_e_with_true_probabilities": 0.0 if market == "priced" else b_u,
+             "guiding_companies": int(guides.sum()), "companies": int(tickers.size)}
+    return out, truth

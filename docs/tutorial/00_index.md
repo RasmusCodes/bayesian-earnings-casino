@@ -23,7 +23,7 @@ that a company beats expectations this quarter, and what is that worth?* Every c
 | 9 | [Regression and model comparison](09_regression_and_model_comparison.md) | `inference/regression.py`, `inference/compare.py` | scikit-learn, ArviZ PSIS-LOO |
 | 10 | [Scoring rules and calibration](10_scoring_and_calibration.md) | `research/metrics.py` | closed forms vs sampling |
 | 11 | [From maths to an earnings model](11_earnings_application.md) | `forecast/*`, `research/*`, `reaction/*` | the pre-registered study |
-| 12 | [Three outcomes: Dirichlet-multinomial habits and the ordered logit](12_guidance_revisions.md) | `inference/hierarchical.py`, `inference/models.py`, `research/guidance_models.py` | `scipy.stats.dirichlet_multinomial`, NumPyro `OrderedLogistic` |
+| 12 | [Three outcomes: Dirichlet-multinomial habits and the ordered logit](12_guidance_revisions.md) | `inference/hierarchical.py`, `inference/models.py`, `research/guidance_models.py`, `research/guidance_pricing.py` | `scipy.stats.dirichlet_multinomial`, NumPyro `OrderedLogistic` |
 
 Notation: $p(\cdot)$ is a density or probability mass, $\theta$ parameters, $y$ or $x$ data,
 $N(m, s^2)$ a normal with variance $s^2$, $\mathrm{IG}(a, b)$ an inverse-gamma with shape $a$ and scale $b$
