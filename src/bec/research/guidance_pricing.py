@@ -15,6 +15,14 @@ Inference resamples calendar weeks (block bootstrap). A least-squares fit needs 
 :math:`X^\top y`, and a resample that draws week :math:`w` :math:`k_w` times has
 :math:`X^\top X = \sum_w k_w X_w^\top X_w` (likewise :math:`X^\top y`), so each refit is one small linear solve on
 per-week sums instead of a regression on re-stacked rows.
+
+**What a forecast's calibration implies** (addendum 3). Let the market price everything it knows,
+:math:`\mathrm{CAR} = a + b\,(d - E_m)` with :math:`E_m = E[d \mid \text{market information}]`, and let the market know
+at least what the forecast knows. Then :math:`d - E_m` is uncorrelated with the forecast, and if the forecast has
+calibration slope :math:`k` (:math:`E[d \mid E[d]] = c + k\,E[d]`) the population regression above gives exactly
+:math:`b_e = b_u (1 - k)`: the anticipated share :math:`1 - b_e/b_u` equals :math:`k`, not 1. A timid forecast
+(:math:`k > 1`) therefore makes :math:`b_e` negative with no over-reaction anywhere; only a gap between the
+anticipated share and :math:`k` says the market anticipated more (or less) than it could know.
 """
 from __future__ import annotations
 
@@ -24,8 +32,8 @@ import pandas as pd
 from .guidance_models import CLASSES
 
 __all__ = ["MODELS", "pricing_sample", "winsor_bounds", "ols", "week_sums", "ols_from_counts", "bootstrap_ols",
-           "summarize_draws", "pricing_test", "split_test", "quintile_cutoffs", "quintile_of", "quintile_table",
-           "rule_positions"]
+           "summarize_draws", "pricing_test", "split_test", "period_difference", "calibration_check",
+           "quintile_cutoffs", "quintile_of", "quintile_table", "rule_positions"]
 
 MODELS = ("G2", "G4", "G5")
 KEYS = ["ticker", "pends"]
@@ -140,6 +148,39 @@ def split_test(car, p_raise, p_lower, d, blocks, n_boot: int = 2000, seed: int =
     out["anticipated_lower"] = summarize_draws(1.0 - est[2] / est[4], 1.0 - B[:, 2] / B[:, 4])
     out["n"] = int(car.size)
     return out
+
+
+def period_difference(a: tuple, b: tuple, n_boot: int = 2000, seed: int = 0) -> dict:
+    """b_e and b_u of period ``a`` minus period ``b``, each given as (car, ed, u, blocks). The periods must not share
+    a block (calendar week), so independent block bootstraps of the two are a period-stratified bootstrap of both."""
+    if np.intersect1d(np.asarray(a[3]), np.asarray(b[3])).size:
+        raise ValueError("the two periods share calendar weeks")
+    fits = []
+    for j, (car, ed, u, blocks) in enumerate((a, b)):
+        car, ed, u = (np.asarray(v, dtype=float) for v in (car, ed, u))
+        fits.append(bootstrap_ols(np.column_stack([np.ones_like(car), ed, u]), car, blocks, n_boot, seed + j))
+    (ea, Ba), (eb, Bb) = fits
+    return {"b_e": summarize_draws(ea[1] - eb[1], Ba[:, 1] - Bb[:, 1]),
+            "b_u": summarize_draws(ea[2] - eb[2], Ba[:, 2] - Bb[:, 2]),
+            "n_a": int(np.asarray(a[0]).size), "n_b": int(np.asarray(b[0]).size)}
+
+
+def calibration_check(car, ed, u, d, blocks, n_boot: int = 2000, seed: int = 0) -> dict:
+    """Calibration slope k of the realised direction on E[d] (d = c + k E[d]), the b_e that a forecast of that
+    calibration implies in a market that prices what it knows (b_u (1 - k), see the module notes), and the gap
+    between the actual and the implied b_e. Both regressions resample the same weeks, so the gap has a joint
+    interval; the anticipated share is compared with k the same way."""
+    car, ed, u, d = (np.asarray(v, dtype=float) for v in (car, ed, u, d))
+    one = np.ones_like(car)
+    e1, B1 = bootstrap_ols(np.column_stack([one, ed, u]), car, blocks, n_boot, seed)
+    e2, B2 = bootstrap_ols(np.column_stack([one, ed]), d, blocks, n_boot, seed)     # same seed: same resampled weeks
+    k, Bk = e2[1], B2[:, 1]
+    implied, B_implied = e1[2] * (1.0 - k), B1[:, 2] * (1.0 - Bk)
+    return {"n": int(car.size), "slope": summarize_draws(k, Bk), "intercept": summarize_draws(e2[0], B2[:, 0]),
+            "b_e": summarize_draws(e1[1], B1[:, 1]), "b_u": summarize_draws(e1[2], B1[:, 2]),
+            "b_e_implied_by_calibration": summarize_draws(implied, B_implied),
+            "gap": summarize_draws(e1[1] - implied, B1[:, 1] - B_implied),
+            "anticipated_minus_slope": summarize_draws(1.0 - e1[1] / e1[2] - k, 1.0 - B1[:, 1] / B1[:, 2] - Bk)}
 
 
 def quintile_cutoffs(reference) -> np.ndarray:

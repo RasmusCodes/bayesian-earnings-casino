@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from bec.research import guidance_pricing as GP
 
@@ -58,6 +59,46 @@ def test_split_test_separates_raises_and_cuts():
     r = GP.split_test(car, P[:, 2], P[:, 0], d, rng.integers(0, 300, size=n), n_boot=300, seed=5)
     assert abs(r["b_raise"]["estimate"] - 3.0) < 0.3 and abs(r["b_lower"]["estimate"] + 2.0) < 0.3
     assert r["c_raise"]["lo"] < 0 < r["c_raise"]["hi"] and r["c_lower"]["lo"] < 0 < r["c_lower"]["hi"]
+
+
+def test_period_difference_recovers_a_shift_and_refuses_shared_weeks():
+    rng = np.random.default_rng(6)
+    parts = []
+    for j, b_e in enumerate((0.0, -1.0)):
+        n = 6000
+        P = rng.dirichlet([2.0, 3.0, 4.0], size=n)
+        d = np.array([rng.choice([-1, 0, 1], p=p) for p in P], dtype=float)
+        ed = P[:, 2] - P[:, 0]
+        u = d - ed
+        car = b_e * ed + 2.0 * u + 2.0 * rng.standard_normal(n)
+        parts.append((car, ed, u, 1000 * j + rng.integers(0, 300, size=n)))
+    r = GP.period_difference(parts[0], parts[1], n_boot=400, seed=7)
+    assert abs(r["b_e"]["estimate"] - 1.0) < 0.5 and r["b_e"]["lo"] < 1.0 < r["b_e"]["hi"]
+    assert r["b_u"]["lo"] < 0.0 < r["b_u"]["hi"]
+    with pytest.raises(ValueError):
+        GP.period_difference(parts[0], parts[1][:3] + (parts[0][3],))
+
+
+def test_calibration_check_timid_forecast_in_a_market_that_prices_what_it_knows():
+    """A forecast built from the market's own probabilities but shrunk toward the average (timid, slope 1/0.6):
+    b_e comes out clearly negative although nothing is mispriced, and the calibration check says so."""
+    rng = np.random.default_rng(8)
+    n = 12000
+    P = rng.dirichlet([2.0, 3.0, 4.0], size=n)                 # the market's probabilities
+    d = np.array([rng.choice([-1, 0, 1], p=p) for p in P], dtype=float)
+    Q = 0.6 * P + 0.4 * P.mean(axis=0)                         # timid forecast from the market's information
+    ed = Q[:, 2] - Q[:, 0]
+    u = d - ed
+    car = 0.1 + 2.0 * (d - (P[:, 2] - P[:, 0])) + 1.5 * rng.standard_normal(n)
+    r = GP.calibration_check(car, ed, u, d, rng.integers(0, 400, size=n), n_boot=400, seed=9)
+    assert abs(r["slope"]["estimate"] - 1 / 0.6) < 0.12
+    assert r["b_e"]["hi"] < 0
+    assert r["gap"]["lo"] < 0 < r["gap"]["hi"]
+    assert r["anticipated_minus_slope"]["lo"] < 0 < r["anticipated_minus_slope"]["hi"]
+    # a calibrated forecast in the same market: slope near 1 and b_e near 0
+    ed1 = P[:, 2] - P[:, 0]
+    r1 = GP.calibration_check(car, ed1, d - ed1, d, rng.integers(0, 400, size=n), n_boot=400, seed=10)
+    assert abs(r1["slope"]["estimate"] - 1.0) < 0.08 and r1["b_e"]["lo"] < 0 < r1["b_e"]["hi"]
 
 
 def test_pricing_sample_join_directions_and_filters():
