@@ -3,7 +3,7 @@
     bec simulate NFLX --expect revenue=13442 eps_gaap=0.67      scenarios for a template company
     bec simulate --history my_history.csv --expect revenue=1000  your own CSV history
     bec beta 9.9 4.1 --record 7/10                               conjugate beat-rate update
-    bec synthetic-demo [--market naive]                          research code on a synthetic panel (no credentials)
+    bec synthetic-demo [--market naive]                          research code on synthetic panels (no credentials)
     bec serve [--port 8882]                                      local API (needs the [api] extra)
 """
 from __future__ import annotations
@@ -64,12 +64,13 @@ def cmd_beta(a) -> None:
 
 
 def cmd_synthetic(a) -> None:
-    from .research.demo import beat_demo, format_demo, guidance_demo
+    from .research.demo import beat_demo, format_demo, guidance_demo, reaction_demo
     beat = beat_demo(a.companies, a.seed)
+    react = reaction_demo(a.companies, a.seed)
     guide = guidance_demo(a.companies, a.seed, market=a.market)
-    print(format_demo(beat, guide))
+    print(format_demo(beat, guide, react))
     if a.json:
-        print(json.dumps({"beat": beat, "guidance": guide}, default=float))
+        print(json.dumps({"beat": beat, "reaction": react, "guidance": guide}, default=float))
 
 
 def cmd_serve(a) -> None:
@@ -97,7 +98,8 @@ def main(argv=None) -> None:
     y.add_argument("--companies", type=int, default=200)
     y.add_argument("--seed", type=int, default=0)
     y.add_argument("--market", choices=["priced", "naive"], default="priced",
-                   help="synthetic market: prices what it knows (b_e = 0) or treats every revision as news (b_e = b_u)")
+                   help="guidance market for sections I and J: prices what it knows (b_e = 0) or treats every revision "
+                        "as news (b_e = b_u); sections E and F always show both kinds of market")
     y.add_argument("--json", action="store_true")
     y.set_defaults(fn=cmd_synthetic)
     v = sub.add_parser("serve")

@@ -96,17 +96,19 @@ with a 5-line YAML file (`templates/companies/_TEMPLATE.yaml`).
 ```bash
 python -m venv .venv && .venv/Scripts/activate      # Windows; source .venv/bin/activate elsewhere
 pip install -r requirements.txt && pip install --no-deps -e .
-pytest                                              # 64 tests, synthetic and public data only
-bec synthetic-demo                                  # beat, guidance and pricing code on a panel with planted answers
+pytest                                              # 82 tests, synthetic and public data only
+bec synthetic-demo                                  # beat, reaction, decision, guidance and pricing code, planted answers
 bec simulate NFLX --expect revenue=13442 eps_gaap=0.67
 bec beta 9.9 4.1 --record 7/10                      # conjugate beat-rate update
 bec serve                                           # local API at http://127.0.0.1:8882/docs
 python -m http.server 8881 --directory web          # the terminal, offline
 ```
 
-Without WRDS, `bec synthetic-demo` runs the beat models, the guidance-revision models and the pricing regression end to
-end on a synthetic panel whose answers are known (the market either prices what it knows, b_e = 0, or treats every
-revision as news with `--market naive`, b_e = b_u), and shows how a timid forecast pushes b_e below zero.
+Without WRDS, `bec synthetic-demo` runs the beat models, the reaction model and decision test, the guidance-revision
+models and the pricing regression end to end on a synthetic panel whose answers are known. The reaction model must
+recover a planted reaction, and the decision test must find an edge only in a market that ignores what the forecast
+knows. In the pricing regression the market either prices what it knows (b_e = 0) or, with `--market naive`, treats
+every revision as news (b_e = b_u); the demo also shows how a timid forecast pushes b_e below zero.
 
 Rebuilding the research needs your own WRDS account (`pip install -r requirements-wrds.txt`):
 `scripts/pull_wrds.py` -> `build_panel.py` -> `run_research.py all` (then `guidance`, `pricing`, `guidance_early` and
@@ -123,7 +125,7 @@ Rebuilding the research needs your own WRDS account (`pip install -r requirement
 | `src/bec/data/` | WRDS provider (optional), point-in-time panel, SEC XBRL loader, Compustat priors, CSV import, synthetic panels |
 | `src/bec/export/`, `src/bec/api/`, `src/bec/cli.py` | provenance-stamped JSON/CSV, FastAPI service, command line |
 | `web/` | the research terminal (plain JavaScript engine + SVG charts; parity-tested against Python) |
-| `docs/` | tutorial (12 chapters, 11 figures), architecture, data, APIs and output schemas |
+| `docs/` | tutorial (12 chapters, 14 figures), architecture, data, APIs and output schemas |
 | `reports/` | pre-registration and research report |
 | `results/` | aggregate results with provenance (no vendor rows); `experiments.json` registry; `rts_experiments.json` |
 | `templates/` | company templates (YAML), SEC histories (CSV), CSV import templates |

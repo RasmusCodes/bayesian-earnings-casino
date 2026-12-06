@@ -46,8 +46,10 @@ def test_guidance_demo_naive_market_gives_b_e_equal_to_b_u():
     assert truth["gap"]["lo"] > 0.0
 
 
-def test_cli_synthetic_demo_prints_all_three_parts(capsys):
+def test_cli_synthetic_demo_prints_every_part(capsys):
     cli.main(["synthetic-demo", "--companies", "80", "--seed", "2"])
     out = capsys.readouterr().out
     assert "known beat probabilities" in out and "guidance revisions (section I)" in out
+    assert "how prices react (section E)" in out and "do the forecasts improve decisions? (section F)" in out
+    assert "only its unpredictable part" in out
     assert "is the predictable part priced? (section J)" in out and "truth, timid" in out

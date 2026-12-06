@@ -20,7 +20,7 @@ jobs:
           pip install --no-deps -e .
       - name: Tests (synthetic and public data only)
         run: pytest -q
-      - name: Synthetic demo, sections A, I and J with planted answers (no credentials)
+      - name: Synthetic demo, sections A, E, F, I and J with planted answers (no credentials)
         run: |
           bec synthetic-demo
           bec synthetic-demo --market naive

@@ -852,6 +852,8 @@
         <p class="bec-note">CSV tables: <a href="${base}downloads/beat/eps_beat_metrics.csv" download>beat metrics</a> &middot; <a href="${base}downloads/surprise/rev_metrics.csv" download>surprise metrics</a> &middot;
           <a href="${base}downloads/reaction/coefficients.csv" download>reaction coefficients</a> &middot; <a href="${base}downloads/decision/strategies.csv" download>strategies</a> &middot;
           <a href="${base}downloads/guidance/guidance_metrics.csv" download>guidance-revision metrics</a> &middot;
+          <a href="${base}downloads/pricing/pricing_regressions.csv" download>guidance pricing 2015-2025</a> &middot;
+          <a href="${base}downloads/pricing/pricing_early_regressions.csv" download>guidance pricing 2005-2014 and pooled</a> &middot;
           template histories: ${Object.keys(T).map(t => `<a href="${base}downloads/templates/history/${t}_history.csv" download>${t}</a>`).join(" ")}</p>`)}
       <div class="bec-grid bec-grid--even">
         ${card("Sampler diagnostics of model B4 (EPS beats)", "R-hat and bulk ESS of the slopes, mu and log tau, two chains x 400 draws", `<table class="bec-table"><thead><tr><th>Fit year</th><th>max R-hat</th><th>min ESS</th><th>divergences</th><th>tau</th></tr></thead><tbody>

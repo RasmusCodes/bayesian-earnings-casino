@@ -131,6 +131,17 @@ hardest part to pin down because it is learned only from how much companies *dif
 observations with $\beta = (0.8, -0.5, 0)$, $c = (-0.7, 0.9)$ give HMC posterior means $(0.81, -0.51, 0.00)$ and
 $(-0.68, 0.90)$ (posterior sd about 0.04) with no divergences, matching the maximum a posteriori fit to 0.005.
 
+The figure uses a larger population: 12,000 synthetic companies with habits drawn from $\mathrm{Dir}(1.5, 3.5, 3.0)$
+(lower, maintain, raise) and 0-15 earlier updates each, from which empirical Bayes recovers $(1.6, 3.7, 3.1)$. Left:
+under a flat Dirichlet(1,1,1) prior a company's raise probability follows its few updates; the population prior pulls
+it toward the population's 0.37. Middle: the hierarchy has the lowest expected log loss on the next update at every
+record length. With no record it matches the pooled mix (1.04); the company-only forecast starts at $\log 3 = 1.099$
+and still trails at fifteen updates. Right: computed naively as $\log(F_2 - F_1)$, the log-probability of "maintain"
+breaks down once both logistic CDFs round to one (a linear score below about -36 with cutpoints 0 and 0.1), while the
+softplus form in the table above stays exact.
+
+![Dirichlet-multinomial shrinkage, the value of a record, and a stable ordered-logit likelihood](../figures/11_guidance.png)
+
 ## In the research (section I)
 
 Test years 2019-2025, 4,443 updates by S&P 500 members (47% raised, 34% maintained, 19% lowered). Log loss, lower is
@@ -196,6 +207,15 @@ true probabilities ($k$ 0.98, $b_e$ +0.06 $[-0.18, 0.28]$), G5 ($k$ 0.98, $b_e$ 
 shrunk halfway to its average ($k$ 1.97, $b_e$ -1.84 $[-2.29, -1.30]$, against $b_u (1 - k) = -1.88$, so
 $g = +0.04$). With `--market naive` the synthetic market treats every revision as news and $b_e$ comes out at
 $b_u = 2$ for every forecast, with a positive $g$ (`tests/test_synthetic_guidance.py`).
+
+The figure repeats the exercise on a larger panel (400 companies, 21,032 revisions) and slides the forecast from
+overconfident to timid by mixing the true $E[d]$ with its average (weights 1.6 down to 0.4, so $k$ runs from 0.63 to
+2.53). Left: where the market prices what it knows, $b_e$ follows $b_u (1 - k)$ the whole way, from +0.71 to -3.26;
+where it treats revisions as news, $b_e$ stays near $b_u = 2.03$ (from +1.96 to +1.74). Middle: the calibration of the
+true and the timid forecast. Right: $g$ alone, the slope of the return on the true $E[d]$: -0.06 in the first market,
++1.94 in the second.
+
+![b_e against the calibration slope, calibration, and g in the two markets](../figures/14_timid_forecast.png)
 
 **Inference without refitting on re-stacked rows.** Returns of announcements in the same week move together, so the
 bootstrap resamples whole calendar weeks. Least squares needs only $X^\top X$ and $X^\top y$, and both are sums over

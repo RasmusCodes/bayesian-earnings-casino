@@ -30,4 +30,5 @@ $N(m, s^2)$ a normal with variance $s^2$, $\mathrm{IG}(a, b)$ an inverse-gamma w
 (density $\propto x^{-a-1}e^{-b/x}$), $t_\nu(m, s^2)$ a Student-t with location $m$ and squared scale $s^2$.
 
 Every figure is produced by `python scripts/make_figures.py` from synthetic data, so the tutorial rebuilds
-without any licensed data.
+without any licensed data (name figure functions, e.g. `python scripts/make_figures.py fig_reaction_decision`, to
+rebuild only those).

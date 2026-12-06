@@ -13,9 +13,16 @@ noisy, positively correlated copy of the revenue surprise (scaled to a price), a
 piecewise-linear reaction with Student-t noise. A slow upward drift in the population mean can be switched on to
 mimic the rising beat rates seen in real data.
 
+What the announcement return reacts to is set by ``market``. With ``"naive"`` (the default) it reacts to the whole
+surprise, including the part a company's habit makes predictable (:math:`\mu_i`), so a forecaster who knows the habit
+can earn from it. With ``"priced"`` it reacts only to the unpredictable part, :math:`s_{it} - \mu_i` for revenue and
+the EPS surprise minus its predictable :math:`0.25\,\mu_i`, so the same forecast earns nothing (the test bed for
+section F). Both markets use the same random draws: the events and the noise are identical.
+
 ``synthetic_panel`` returns a DataFrame with the same column names as ``bec.data.panel.build_panel`` (only the
-columns the research uses), plus a ``truth`` dict. ``add_guidance`` adds full-year guidance revisions with known
-probabilities and an announcement return that prices them (the test bed for sections I and J).
+columns the research uses), plus a ``truth`` dict. ``true_surprise_quantiles`` gives every event's true predictive
+distributions. ``add_guidance`` adds full-year guidance revisions with known probabilities and an announcement return
+that prices them (the test bed for sections I and J).
 """
 from __future__ import annotations
 
@@ -23,13 +30,16 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-__all__ = ["synthetic_panel", "add_guidance"]
+__all__ = ["synthetic_panel", "true_surprise_quantiles", "add_guidance"]
 
 
 def synthetic_panel(n_companies: int = 300, start: str = "2004-01-01", n_quarters: int = 88, seed: int = 0,
                     mu0: float = 0.008, tau: float = 0.01, m: float = np.log(0.025), omega: float = 0.5, nu: float = 4.0,
                     drift_per_year: float = 0.0, eps_rev_corr: float = 0.4,
-                    reaction: tuple[float, float, float, float] = (-0.002, 2.5, 1.5, 0.5)) -> tuple[pd.DataFrame, dict]:
+                    reaction: tuple[float, float, float, float] = (-0.002, 2.5, 1.5, 0.5),
+                    market: str = "naive") -> tuple[pd.DataFrame, dict]:
+    if market not in ("naive", "priced"):
+        raise ValueError("market must be 'naive' or 'priced'")
     rng = np.random.default_rng(seed)
     mu_i = rng.normal(mu0, tau, n_companies)
     sig_i = np.exp(rng.normal(m, omega, n_companies))
@@ -50,7 +60,11 @@ def synthetic_panel(n_companies: int = 300, start: str = "2004-01-01", n_quarter
         actual_rev = cons_rev * (1 + s)
         cons_eps = 0.012 * price
         actual_eps = cons_eps + eps_surp_price * price
-        car = (c0 + b_pos * np.maximum(eps_surp_price, 0) + b_neg * np.minimum(eps_surp_price, 0) + b_rev * s
+        if market == "naive":                               # the whole surprise is news
+            x_eps, x_rev = eps_surp_price, s
+        else:                                               # only the part the company's habit does not predict
+            x_eps, x_rev = eps_surp_price - 0.25 * (mu_i + drift), s - (mu_i + drift)
+        car = (c0 + b_pos * np.maximum(x_eps, 0) + b_neg * np.minimum(x_eps, 0) + b_rev * x_rev
                + 0.04 * stats.t.rvs(4, size=n_companies, random_state=rng))
         for i in range(n_companies):
             rows.append({"ticker": f"SYN{i:03d}", "pends": qe, "anndats": ann, "origin": ann - pd.Timedelta(days=3),
@@ -72,8 +86,36 @@ def synthetic_panel(n_companies: int = 300, start: str = "2004-01-01", n_quarter
         df[c] = np.nan
     df["year"] = df.anndats.dt.year
     truth = {"mu_i": mu_i, "sigma_i": sig_i, "p_beat_i": stats.t.cdf(mu_i / sig_i, nu), "mu0": mu0, "tau": tau,
-             "m": m, "omega": omega, "nu": nu, "reaction": reaction, "tickers": [f"SYN{i:03d}" for i in range(n_companies)]}
+             "m": m, "omega": omega, "nu": nu, "reaction": reaction, "tickers": [f"SYN{i:03d}" for i in range(n_companies)],
+             "eps_rev_corr": eps_rev_corr, "drift_per_year": drift_per_year, "first_quarter_end": str(q_ends[0].date()),
+             "market": market}
     return df.sort_values(["anndats", "ticker"]).reset_index(drop=True), truth
+
+
+def true_surprise_quantiles(ev: pd.DataFrame, truth: dict, levels, n_mc: int = 400_000, seed: int = 0) -> dict:
+    r"""The predictive distributions of a forecaster who knows every company's habit (section F's test bed).
+
+    Revenue surprise :math:`s = \mu_{it} + \sigma_i t_\nu`; EPS surprise / price
+    :math:`0.25\,\mu_{it} + 0.0015\,(\sigma_i / e^m)\, e` with :math:`e = \rho\, t_\nu + \sqrt{1-\rho^2}\, z`, sharing the
+    revenue surprise's :math:`t_\nu` draw (:math:`\mu_{it}` includes any drift). Returns (events, levels) quantile
+    matrices ``"eps"`` and ``"rev"`` for the rows of ``ev``, and ``"rank_corr"``, the Spearman correlation of the two
+    surprises for a given company (the input section F turns into its Gaussian copula). The quantiles of :math:`e`
+    come from ``n_mc`` simulated draws.
+    """
+    levels = np.asarray(levels, dtype=float)
+    rng = np.random.default_rng(seed)
+    nu, rho = truth["nu"], truth["eps_rev_corr"]
+    t = rng.standard_t(nu, n_mc)
+    e = rho * t + np.sqrt(1.0 - rho ** 2) * rng.standard_normal(n_mc)
+    q_t, q_e = stats.t.ppf(levels, nu), np.quantile(e, levels)
+    first = pd.Timestamp(truth["first_quarter_end"])
+    quarter = ((ev.pends.dt.year - first.year) * 4 + (ev.pends.dt.quarter - first.quarter)).to_numpy()
+    mu = (ev.ticker.map(dict(zip(truth["tickers"], truth["mu_i"]))).to_numpy(dtype=float)
+          + truth["drift_per_year"] * quarter / 4.0)
+    sig = ev.ticker.map(dict(zip(truth["tickers"], truth["sigma_i"]))).to_numpy(dtype=float)
+    return {"rev": mu[:, None] + sig[:, None] * q_t[None, :],
+            "eps": 0.25 * mu[:, None] + 0.0015 * (sig / np.exp(truth["m"]))[:, None] * q_e[None, :],
+            "rank_corr": float(stats.spearmanr(e, t).statistic)}
 
 
 def add_guidance(ev: pd.DataFrame, seed: int = 0, alpha: tuple[float, float, float] = (1.5, 4.0, 2.5),

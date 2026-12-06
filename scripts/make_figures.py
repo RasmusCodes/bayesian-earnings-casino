@@ -1,7 +1,8 @@
 """Figures for the tutorial (docs/figures/*.png): intermediate calculations, not just final outputs.
 
 Everything here runs on synthetic examples with known answers, so the figures rebuild without any licensed data.
-    python scripts/make_figures.py
+    python scripts/make_figures.py                      # all figures
+    python scripts/make_figures.py fig_timid_forecast   # only the named ones
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
 from scipy import stats  # noqa: E402
 
 from bec.inference import diagnostics as dg  # noqa: E402
@@ -307,7 +309,182 @@ def fig_guidance():
     save(fig, "11_guidance.png")
 
 
+def fig_credible_intervals():
+    """Chapter 3: equal-tailed vs HPD on a skewed posterior, the HPD search, and coverage under repeated sampling."""
+    from bec.inference.intervals import hpd_of_distribution
+    gamma = 0.9
+    post = stats.beta(2, 9)                                 # one miss in nine quarters, flat prior
+    et = post.ppf([(1 - gamma) / 2, (1 + gamma) / 2])
+    hpd = np.array(hpd_of_distribution(post, gamma))
+    fig, ax = plt.subplots(1, 3, figsize=(11, 3.3))
+    x = np.linspace(0, 0.7, 701)
+    ax[0].plot(x, post.pdf(x), color=S[0], lw=2)
+    inside = (x >= hpd[0]) & (x <= hpd[1])
+    ax[0].fill_between(x[inside], post.pdf(x[inside]), color=S[0], alpha=0.18,
+                       label=f"90% HPD [{hpd[0]:.3f}, {hpd[1]:.3f}]")
+    for v in et:
+        ax[0].axvline(v, color=S[1], ls="--", lw=1.2)
+    ax[0].plot([], [], color=S[1], ls="--", label=f"90% equal-tailed [{et[0]:.3f}, {et[1]:.3f}]")
+    ax[0].axhline(post.pdf(hpd[0]), color="#898781", ls=":", lw=1)
+    ax[0].text(0.43, post.pdf(hpd[0]) + 0.12, "HPD ends: equal density", fontsize=7, color="#5f5e5a")
+    ax[0].set(title="Posterior Beta(2, 9): two 90% intervals", xlabel="miss rate", ylabel="density")
+    ax[0].legend(fontsize=7)
+    p = np.linspace(0, 1 - gamma, 401)
+    w = post.ppf(p + gamma) - post.ppf(p)
+    ax[1].plot(p, w, color=S[0], lw=2)
+    j = int(np.argmin(w))
+    ax[1].plot(p[j], w[j], "o", color=S[0], ms=5)
+    ax[1].annotate(f"minimum at p = {p[j]:.3f}:\nthe HPD, width {w[j]:.3f}", xy=(p[j], w[j]), xytext=(0.004, 0.47),
+                   fontsize=7, arrowprops={"arrowstyle": "->", "color": "#898781"})
+    ax[1].plot(0.05, post.ppf(0.95) - post.ppf(0.05), "o", color=S[1], ms=5)
+    ax[1].annotate(f"p = 0.05: equal-tailed,\nwidth {et[1] - et[0]:.3f}", xy=(0.05, et[1] - et[0]), xytext=(0.046, 0.6),
+                   fontsize=7, arrowprops={"arrowstyle": "->", "color": "#898781"})
+    ax[1].set(title="HPD search: width against lower-tail mass", xlabel="lower-tail mass p",
+              ylabel="width of the 90% interval")
+    n = 10                                                  # coverage at a fixed truth, n = 10 quarters, flat prior
+    k = np.arange(n + 1)
+    th = (np.arange(4000) + 0.5) / 4000
+    pk = stats.binom.pmf(k[None, :], n, th[:, None])
+    lo_et, hi_et = stats.beta.ppf(0.05, 1 + k, 1 + n - k), stats.beta.ppf(0.95, 1 + k, 1 + n - k)
+    hp = np.array([hpd_of_distribution(stats.beta(1 + kk, 1 + n - kk), gamma) for kk in k])
+    cov_et = (pk * ((th[:, None] >= lo_et) & (th[:, None] <= hi_et))).sum(axis=1)
+    cov_hpd = (pk * ((th[:, None] >= hp[:, 0]) & (th[:, None] <= hp[:, 1]))).sum(axis=1)
+    ax[2].plot(th, cov_et, color=S[1], lw=1, label=f"equal-tailed: average over the prior {cov_et.mean():.3f}")
+    ax[2].plot(th, cov_hpd, color=S[0], lw=1, label=f"HPD: average over the prior {cov_hpd.mean():.3f}")
+    ax[2].axhline(gamma, color="#898781", ls="--", lw=1)
+    ax[2].set(title="Coverage at a fixed truth (n = 10, flat prior)", xlabel="true miss rate",
+              ylabel="P(truth inside the 90% interval)", ylim=(0.55, 1.0))
+    ax[2].legend(fontsize=7, loc="lower center")
+    save(fig, "12_credible_intervals.png")
+
+
+def fig_reaction_decision():
+    """Chapter 11: sections E and F on synthetic panels with a planted reaction (the code of bec synthetic-demo)."""
+    from bec.data.synthetic import synthetic_panel
+    from bec.inference.gibbs import gibbs_t_regression
+    from bec.reaction.model import fit_reaction, reaction_features
+    from bec.research.demo import reaction_demo
+    heavy = reaction_demo(companies=200, seed=0, nu=4.0)
+    c0, bp, bn, br = heavy["planted"]["reaction"]
+    fig, ax = plt.subplots(1, 3, figsize=(11, 3.4))
+    # E: where the revenue-slope bias comes from - 8 panels per setting, R2 with and without clipping the features
+    cols, est = ("rev_pos", "rev_neg"), {}
+    for nu in (4.0, 30.0):
+        for seed in range(8):
+            ev, _ = synthetic_panel(n_companies=120, seed=seed, nu=nu)
+            X, y = reaction_features(ev), ev.car_0_1.to_numpy()
+            tr = (ev.anndats.dt.year <= 2018).to_numpy()
+            ix = [list(X.columns).index(c) for c in cols]
+            est.setdefault((nu, True), []).append(
+                fit_reaction(X[tr], y[tr], kind="t", seed=1, n_draws=500, n_warmup=300).draws["beta"].mean(axis=0)[ix])
+            est.setdefault((nu, False), []).append(gibbs_t_regression(
+                X[tr].to_numpy(dtype=float), y[tr], n_draws=500, rng=np.random.default_rng(1), n_warmup=300, B0_diag=1e6,
+                a0=1e-3, c0=1e-6).draws["beta"].mean(axis=0)[ix])
+    setups = (("t(4)\nclipped", 4.0, True), ("t(4)\nnot clipped", 4.0, False), ("t(30)\nclipped", 30.0, True),
+              ("t(30)\nnot clipped", 30.0, False))
+    for j, (_, nu, clip) in enumerate(setups):
+        v = np.array(est[(nu, clip)])
+        m, se = v.mean(axis=0), v.std(axis=0, ddof=1) / np.sqrt(len(v))
+        for i, (mk, lab) in enumerate((("o", "revenue up"), ("s", "revenue down"))):
+            ax[0].errorbar(j + (i - 0.5) * 0.24, m[i], yerr=2 * se[i], fmt=mk, color=S[1] if clip else S[0], ms=5,
+                           capsize=3, label=lab if j == 1 else None)
+    ax[0].axhline(br, color="#5f5e5a", lw=1.2, ls="--", label=f"planted {br:.2f}")
+    ax[0].set(xticks=range(4), xticklabels=[s[0] for s in setups], xlim=(-0.5, 3.5),
+              title="E: revenue slopes, mean of 8 panels +- 2 se", ylabel="slope of CAR[0,+1]")
+    ax[0].legend(fontsize=7, loc="upper right")
+    m = np.linspace(-0.006, 0.006, 241)                     # predictive mean of the EPS surprise / price
+    for sd, col in ((0.0, "#5f5e5a"), (0.002, S[0]), (0.004, S[2])):
+        if sd == 0:
+            eg = bp * np.maximum(m, 0) + bn * np.minimum(m, 0)
+            lab = "plug-in g(E[s]) (F1)"
+        else:
+            pos = m * stats.norm.cdf(m / sd) + sd * stats.norm.pdf(m / sd)      # E[max(s, 0)], s ~ N(m, sd^2)
+            eg = bp * pos + bn * (m - pos)
+            lab = f"E[g(s)], predictive sd {sd:.3f} (F2)"
+        ax[1].plot(100 * m, 100 * eg, color=col, lw=2 if sd == 0 else 1.5, label=lab)
+    ax[1].set(title="F: integrating an asymmetric reaction", xlabel="expected EPS surprise / price (%)",
+              ylabel="expected reaction (%)")
+    ax[1].legend(fontsize=7, loc="upper left")
+    for mk, col, lab in (("naive", S[0], "reacts to the whole surprise"), ("priced", S[1], "prices each company's habit")):
+        dd = heavy["markets"][mk]["decision"]
+        xe = 100 * np.array([q["mean_expected"] for q in dd["deciles"]])
+        yr = 100 * np.array([q["mean_realised"] for q in dd["deciles"]])
+        sl = dd["slope_realised_on_expected"]
+        ax[2].plot(xe, yr, "o-", color=col, ms=4, lw=1.2,
+                   label=f"{lab}: slope {sl['estimate']:+.2f} [{sl['lo']:+.2f}, {sl['hi']:+.2f}]")
+    lim = ax[2].get_xlim()
+    ax[2].plot(lim, lim, color="#898781", ls="--", lw=1)
+    ax[2].set(title="F: realised vs expected return, deciles (2019-25)", xlabel="expected CAR[0,+1] (%)",
+              ylabel="realised CAR[0,+1] (%)")
+    ax[2].legend(fontsize=6.5, loc="lower right")
+    save(fig, "13_reaction_decision.png")
+
+
+def fig_timid_forecast():
+    """Chapter 12, section J: the forecast's calibration slope k moves b_e by itself, b_e = b_u (1 - k) + g."""
+    from bec.data.synthetic import add_guidance, synthetic_panel
+    ev0, _ = synthetic_panel(n_companies=400, seed=21)
+    weights = np.linspace(0.4, 1.6, 13)                     # weight on the true E[d]; below one = timid
+    res, store = {}, {}
+    fig, ax = plt.subplots(1, 3, figsize=(11, 3.3))
+    for market in ("priced", "naive"):
+        ev, truth = add_guidance(ev0, seed=21, market=market)
+        g = ev.fy_eps_guide_mid.notna().to_numpy()
+        d = np.sign((ev.fy_eps_guide_mid - ev.fy_eps_prev_guide_mid).to_numpy()[g])
+        e_true = (ev.true_p_raise - ev.true_p_lower).to_numpy()[g]
+        car = 100.0 * ev.car_0_1.to_numpy()[g]
+        store[market] = (car, e_true)
+        out = []
+        for w in weights:
+            e = w * e_true + (1 - w) * e_true.mean()
+            X = np.column_stack([np.ones_like(e), e, d - e])
+            coef = np.linalg.lstsq(X, car, rcond=None)[0]
+            out.append((np.cov(d, e)[0, 1] / e.var(ddof=1), coef[1], coef[2]))
+        res[market] = np.array(out)
+        if market == "priced":                              # the realised directions are the same in both markets
+            for wt, col, lab in ((1.0, S[0], "truth"), (0.5, S[1], "timid: half-way to the average")):
+                e = wt * e_true + (1 - wt) * e_true.mean()
+                b = pd.qcut(pd.Series(e).rank(method="first"), 10, labels=False).to_numpy()
+                ax[1].plot([e[b == i].mean() for i in range(10)], [d[b == i].mean() for i in range(10)], "o-",
+                           color=col, ms=4, lw=1.2, label=f"{lab}: k = {np.cov(d, e)[0, 1] / e.var(ddof=1):.2f}")
+    k, be, bu = res["priced"].T
+    kk = np.linspace(k.min(), k.max(), 50)
+    ax[0].plot(kk, bu.mean() * (1 - kk), color="#898781", ls="--", lw=1, label=f"b_u (1 - k), b_u = {bu.mean():.2f}")
+    ax[0].plot(k, be, "o", color=S[0], ms=4, label="market prices what it knows")
+    kn, ben, bun = res["naive"].T
+    ax[0].axhline(bun.mean(), color=S[1], ls=":", lw=1)
+    ax[0].plot(kn, ben, "s", color=S[1], ms=4, label=f"market treats revisions as news (dotted: b_u = {bun.mean():.2f})")
+    ax[0].axhline(0, color="#c3c2b7", lw=0.8)
+    for market, col, lab in (("priced", S[0], "prices what it knows"), ("naive", S[1], "treats revisions as news")):
+        car, e_true = store[market]
+        b = pd.qcut(pd.Series(e_true).rank(method="first"), 5, labels=False).to_numpy()
+        ym = np.array([car[b == i].mean() for i in range(5)])
+        se = np.array([car[b == i].std(ddof=1) / np.sqrt((b == i).sum()) for i in range(5)])
+        ax[2].errorbar([e_true[b == i].mean() for i in range(5)], ym, yerr=1.96 * se, fmt="o-", color=col, ms=4,
+                       capsize=3, lw=1.2, label=f"{lab}: g = {np.cov(car, e_true)[0, 1] / e_true.var(ddof=1):+.2f}")
+    ax[0].set(title="b_e against the forecast's calibration slope", xlabel="calibration slope k (slope of d on E[d])",
+              ylabel="b_e, CAR pp per unit of E[d]")
+    ax[0].legend(fontsize=6.5, loc="lower left")
+    lim = (-0.8, 0.8)
+    ax[1].plot(lim, lim, color="#898781", ls="--", lw=1)
+    ax[1].set(title="Calibration: realised direction by decile", xlabel="forecast E[d]", ylabel="mean realised d",
+              xlim=lim, ylim=lim)
+    ax[1].legend(fontsize=7, loc="upper left")
+    ax[2].set(title="g: the return against the true E[d] alone", xlabel="true E[d], quintiles",
+              ylabel="mean CAR[0,+1] (pp), 95% band", xlim=lim)
+    ax[2].legend(fontsize=7, loc="upper left")
+    save(fig, "14_timid_forecast.png")
+
+
+ALL_FIGURES = (fig_beta_updating, fig_normal_and_nig, fig_mh_tuning, fig_gibbs_vs_hmc, fig_leapfrog_energy,
+               fig_diagnostics, fig_hierarchical, fig_copula, fig_calibration_and_crps, fig_psis, fig_guidance,
+               fig_credible_intervals, fig_reaction_decision, fig_timid_forecast)
+
 if __name__ == "__main__":
-    for fn in (fig_beta_updating, fig_normal_and_nig, fig_mh_tuning, fig_gibbs_vs_hmc, fig_leapfrog_energy,
-               fig_diagnostics, fig_hierarchical, fig_copula, fig_calibration_and_crps, fig_psis, fig_guidance):
-        fn()
+    pick = set(sys.argv[1:])
+    unknown = pick - {f.__name__ for f in ALL_FIGURES}
+    if unknown:
+        raise SystemExit(f"unknown figure(s): {sorted(unknown)}")
+    for fn in ALL_FIGURES:
+        if not pick or fn.__name__ in pick:
+            fn()

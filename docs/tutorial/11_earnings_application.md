@@ -57,6 +57,44 @@ test years were touched. In brief:
 * **Decisions (F).** Integrate the asymmetric reaction function over the predictive surprise distribution (Monte Carlo
   with a copula across EPS, revenue and margin surprises), size bets by quarter-Kelly, pay realistic costs.
 
+## Known answers for sections E and F
+
+`bec synthetic-demo` plants a reaction and checks that the code recovers it (`research/demo.py::reaction_demo`). The
+two-day return of each synthetic announcement is
+
+$$\mathrm{CAR}[0,+1] = -0.002 + 2.5\max(e, 0) + 1.5\min(e, 0) + 0.5\,s + 0.04\,t_4 ,$$
+
+with $e$ the EPS surprise over price and $s$ the revenue surprise, both heavy-tailed. Fitted on 2004-2018 (11,800
+announcements), the Student-t regression recovers the EPS slopes (2.49 $[2.05, 2.93]$ for beats, 1.75 $[0.84, 2.65]$
+for misses) and the tails (5 degrees of freedom against a planted 4), and it beats the normal regression on the
+2019-2025 log score (1.505 against 1.411 per announcement), with an out-of-sample $R^2$ of 0.161.
+
+**Winsorising steepens the slopes.** The revenue slopes come out at 0.59 and 0.54 against a planted 0.50. The cause is
+the winsorising that the pre-registration fixed for every feature (the training 1st/99th percentiles, a guard against
+data errors): it pulls the largest surprises in but leaves the returns they caused, so the line through the clipped
+points is steeper. The left panel averages eight synthetic data sets of 120 companies per setting. Without clipping
+the same regression recovers 0.50 (0.503 and 0.514 with $t_4$ surprises, 0.500 and 0.487 with $t_{30}$); with clipping
+it gives 0.541 and 0.555 with $t_4$ surprises and 0.528 and 0.517 with $t_{30}$: a bias of a few percent, larger when
+the tails are heavy.
+
+**Integrate, don't plug in.** The middle panel is why section F integrates. For an asymmetric reaction $g$ the expected
+reaction $E[g(s)]$ differs from $g(E[s])$: with slopes 2.5 and 1.5 and a forecast centred at zero with a predictive sd
+of 0.4% of the price, $E[g] = (2.5 - 1.5) \times 0.004/\sqrt{2\pi} = 0.16\%$, while the plug-in says zero.
+
+**An edge only where the market ignores the forecast.** The synthetic panel knows each surprise's true predictive
+distribution, so section F can run with a perfect forecaster (right panel, 2019-2025). In a market that reacts to the
+whole surprise, expected returns come true one for one (slope of realised on expected +0.94 $[+0.79, +1.07]$) and
+every strategy earns after costs (Sharpe 1.46 always long, 1.52 on the point forecast, 1.56 with quarter-Kelly sizing;
+$t$ about 4). In a market that prices each company's habit and reacts only to the unpredictable part, the same
+forecasts are worthless: slope +0.00 $[-0.39, +0.34]$, and no strategy earns its costs ($t$ between -1.0 and -0.6). The
+real data look like the second market (item 4 below).
+
+![Sections E and F with planted answers](../figures/13_reaction_decision.png)
+
+`tests/test_reaction_decision.py` checks each piece: the planted slopes within three posterior standard deviations on
+light-tailed surprises, the Monte Carlo expected reaction and its variance against the closed form above, the cost
+and Kelly rules, the daily book, and the edge that appears only in the first market.
+
 ## What the data said
 
 1. **Pooling helps; the right amount is learnable but drifts.** The hierarchical beat model beat the pooled rate
