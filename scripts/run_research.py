@@ -565,7 +565,22 @@ def section_tone(ev: pd.DataFrame) -> dict:
 # =================================== K. management tone in every S&P 500 earnings release (pre-registered addendum 4)
 TONE_START = "2004-08-23"                       # first day of 8-K item 2.02
 TONE_MATCHES = ROOT / "data" / "processed" / "release_matches.parquet"
-EE_RELEASES = ROOT.parent / "earnings-engine" / "data" / "derived" / "releases"
+
+
+def _ee_releases() -> Path:
+    """The exploratory semiconductor study's release cache: a sibling ``earnings-engine`` checkout (searched upward,
+    so a git worktree inside this repository finds it too) or ``BEC_EE_RELEASES``."""
+    import os
+    if os.environ.get("BEC_EE_RELEASES"):
+        return Path(os.environ["BEC_EE_RELEASES"])
+    for p in ROOT.parents:
+        c = p / "earnings-engine" / "data" / "derived" / "releases"
+        if c.exists():
+            return c
+    return ROOT.parent / "earnings-engine" / "data" / "derived" / "releases"
+
+
+EE_RELEASES = _ee_releases()
 
 
 def _coefs(B: np.ndarray, X: pd.DataFrame, cols) -> dict:
@@ -646,14 +661,18 @@ def section_tone_sp500(ev: pd.DataFrame) -> dict:
     ht2 = M.block_bootstrap(se0 - (y[te] - mean["numbers + tone"]) ** 2, wk, seed=72)
     ht3 = M.block_bootstrap(lp["numbers + abnormal tone"] - lp["numbers only"], wk, seed=73)
     holm = M.holm({"HT1": ht1["p_le_0"], "HT2": ht2["p_le_0"], "HT3": ht3["p_le_0"]})
+
+    def supported(k: str, b: dict) -> bool:           # an empty or undefined comparison never counts as support
+        return bool(holm[k]["reject"]) and bool(np.isfinite(b["estimate"]))
+
     hyps = {
         "HT1": {"claim": "net tone raises R2's test log score (2019-2025)", **ht1, **holm["HT1"],
-                "supported": bool(holm["HT1"]["reject"])},
+                "supported": supported("HT1", ht1)},
         "HT2": {"claim": "net tone lowers the squared error of R2's predictive mean (2019-2025)", **ht2, **holm["HT2"],
                 "r2_gain": res["numbers + tone"]["oos_r2"] - res["numbers only"]["oos_r2"],
-                "supported": bool(holm["HT2"]["reject"])},
+                "supported": supported("HT2", ht2)},
         "HT3": {"claim": "abnormal tone (vs the company's earlier releases) raises R2's test log score (2019-2025)",
-                **ht3, **holm["HT3"], "supported": bool(holm["HT3"]["reject"])},
+                **ht3, **holm["HT3"], "supported": supported("HT3", ht3)},
     }
 
     # ---- pre-specified descriptive summaries (no hypothesis)
@@ -709,6 +728,8 @@ def section_tone_sp500(ev: pd.DataFrame) -> dict:
         fresh = (~d.cik.isin(ee_ciks)).to_numpy()
         rob["excluding the exploratory study's companies"] = {**compare(X0, Xt, y, tr & fresh, te & fresh),
                                                               "companies_excluded": int(d.cik[~fresh].nunique())}
+    else:
+        log(f"tone_sp500: WARNING exploratory release cache not found at {EE_RELEASES}; robustness 7 skipped")
     for k, v in rob.items():
         g = v["log_score_gain"]
         c = next(iter(v["coef_train"].values()))
