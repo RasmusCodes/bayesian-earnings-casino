@@ -201,11 +201,14 @@ def match_releases(events: pd.DataFrame, filings: pd.DataFrame, window: tuple[in
     """Pair announcements with item 2.02 filings.
 
     ``events``: ``ticker, pends, anndats, cik`` (an announcement may appear once per candidate CIK); ``filings``:
-    ``cik, accn, acceptance_utc``. ``gap`` = acceptance date in US Eastern time minus the announcement date, in
-    calendar days; candidates need ``window[0] <= gap <= window[1]``. Each announcement takes its smallest ``|gap|``
-    (ties: the earlier filing); a filing chosen by several announcements stays with the closest (ties: the earlier
-    announcement), and the others go unmatched. One row per matched announcement."""
-    f = filings[["cik", "accn", "acceptance_utc"]].dropna(subset=["acceptance_utc"]).copy()
+    ``cik, accn, acceptance_utc`` (and ``items``, carried through if present). A filing made jointly by several
+    registrants is listed once per CIK; each announcement sees only its own company's listing. ``gap`` = acceptance
+    date in US Eastern time minus the announcement date, in calendar days; candidates need
+    ``window[0] <= gap <= window[1]``. Each announcement takes its smallest ``|gap|`` (ties: the earlier filing); a
+    filing chosen by several announcements stays with the closest (ties: the earlier announcement), and the others go
+    unmatched. One row per matched announcement, and each filing at most once."""
+    cols = ["cik", "accn", "acceptance_utc"] + (["items"] if "items" in filings.columns else [])
+    f = filings[cols].dropna(subset=["acceptance_utc"]).copy()
     f["ann_et"] = f.acceptance_utc.dt.tz_convert("America/New_York").dt.tz_localize(None).dt.normalize()
     e = events[["ticker", "pends", "anndats", "cik"]].dropna(subset=["cik"]).copy()
     e["cik"] = e.cik.astype("int64")

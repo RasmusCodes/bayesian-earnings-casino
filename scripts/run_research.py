@@ -617,6 +617,8 @@ def section_tone_sp500(ev: pd.DataFrame) -> dict:
     t0 = time.time()
     rel_dir = Path(os.environ.get("BEC_RELEASES_DIR") or ROOT / "data" / "raw" / "releases")
     matches = pd.read_parquet(TONE_MATCHES)
+    if matches.duplicated(["ticker", "pends"]).any() or matches.accn.duplicated().any():
+        raise SystemExit("tone_sp500: duplicate rows in the release matches; rerun scripts/fetch_releases.py match")
     lm = load_lm()
     rel = release_tones(rel_dir, lm, fallback_first=True, raw=True, accns=set(matches.accn))
     n_text = len(rel)
@@ -670,6 +672,8 @@ def section_tone_sp500(ev: pd.DataFrame) -> dict:
                 "supported": supported("HT1", ht1)},
         "HT2": {"claim": "net tone lowers the squared error of R2's predictive mean (2019-2025)", **ht2, **holm["HT2"],
                 "r2_gain": res["numbers + tone"]["oos_r2"] - res["numbers only"]["oos_r2"],
+                # the same interval in R^2 units: mean squared-error gain / mean squared deviation from the training mean
+                "r2_gain_lo": float(ht2["lo"] * te.sum() / sst), "r2_gain_hi": float(ht2["hi"] * te.sum() / sst),
                 "supported": supported("HT2", ht2)},
         "HT3": {"claim": "abnormal tone (vs the company's earlier releases) raises R2's test log score (2019-2025)",
                 **ht3, **holm["HT3"], "supported": supported("HT3", ht3)},

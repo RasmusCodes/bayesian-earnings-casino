@@ -113,7 +113,7 @@ def step_match(window=WINDOW, write: bool = True) -> pd.DataFrame:
                "by_year": by_year(s, {"with_cik": s.cik.notna(), "matched": matched})}
     if write:
         MATCHES.parent.mkdir(parents=True, exist_ok=True)
-        m.merge(f[["accn", "items"]], on="accn", how="left").to_parquet(MATCHES, index=False)
+        m.to_parquet(MATCHES, index=False)        # items come with the match (a joint filing is listed once per CIK)
         write_json(OUT, "release_match", payload, experiment_id="EXP-K-releases",
                    config={"window_days": list(window), "first_day": str(R.ITEM_202_START.date()), "last_day": END,
                            "forms": ["8-K"], "item": "2.02", "cik_source": "Compustat comp.company"},
@@ -140,6 +140,8 @@ def step_report() -> dict:
     from bec.reaction.tone import WORD, clean_release_text, pick_release_text
     s = sample()
     m = pd.read_parquet(MATCHES)
+    if m.duplicated(["ticker", "pends"]).any() or m.accn.duplicated().any():
+        raise SystemExit("report: duplicate rows in the matches; rerun the match step")
     fetched, has_text, long_enough, types = {}, {}, {}, {}
     for r in m.itertuples():
         p = R.release_path(REL, r.cik, r.accn)

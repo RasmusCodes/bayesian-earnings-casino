@@ -124,6 +124,18 @@ def test_match_closest_window_ties_and_one_to_one():
     assert wide.accn.is_unique                                        # a1 serves one announcement only
 
 
+def test_match_joint_filing_listed_under_two_ciks():
+    # a parent and its subsidiary file one 8-K: EDGAR lists the accession under both CIKs
+    ev = pd.DataFrame({"ticker": ["SO", "X"], "pends": pd.to_datetime(["2017-03-31", "2017-03-31"]),
+                       "anndats": pd.to_datetime(["2017-05-03", "2017-05-03"]), "cik": [92122, 7]})
+    fl = pd.DataFrame({"cik": [92122, 1004155, 7], "accn": ["j1", "j1", "x1"],
+                       "acceptance_utc": [ts("2017-05-03 12:21")] * 2 + [ts("2017-05-03 20:00")],
+                       "items": ["2.02,9.01", "2.02,9.01", "2.02"]})
+    m = R.match_releases(ev, fl)
+    assert len(m) == 2 and m.accn.is_unique and not m.duplicated(["ticker", "pends"]).any()
+    assert m.set_index("ticker").loc["SO", "items"] == "2.02,9.01"    # the item list travels with the match
+
+
 class FakeClient:
     def __init__(self, bodies):
         self.bodies = bodies
