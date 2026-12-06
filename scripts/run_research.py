@@ -594,8 +594,15 @@ def _coefs(B: np.ndarray, X: pd.DataFrame, cols) -> dict:
 
 
 def _tone_fit(X: pd.DataFrame, y: np.ndarray, tr: np.ndarray, te: np.ndarray, cols=(), kind: str = "t", seed: int = 61):
-    """Fit on ``tr``, score ``te``: log predictive densities, predictive means and training coefficients."""
+    """Fit on ``tr``, score ``te``: log predictive densities, predictive means and training coefficients.
+
+    Stops if a feature is constant in the fitting rows but not in the scored ones: its coefficient would be
+    unidentified (flat prior), and R2's predictive mean, an average of Gibbs draws, would carry its noise."""
     from bec.reaction.model import fit_reaction
+    xt, xs = X[tr], X[te]
+    bad = [c for c in X.columns if c != "const" and xt[c].nunique() <= 1 and (xs[c] != xt[c].iloc[0]).any()]
+    if bad:
+        raise SystemExit(f"tone_sp500: {bad} constant in the fitting rows but not in the scored rows")
     mdl = fit_reaction(X[tr], y[tr], kind=kind, seed=seed, n_draws=1500, n_warmup=500)
     lp = mdl.logpdf(X[te], y[te])
     mean = mdl.predict_mean(X[te])
