@@ -6,7 +6,9 @@ in `reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md` (commit `286ea64`, 2026-12-03)
 and section 10 (whether the predictable part of a revision is priced) in `reports/PREREGISTRATION_ADDENDUM_PRICING.md`
 (commit `e832388`, 2026-12-04) before any return was related to a revision, with its replication on 2005-2014 in
 `reports/PREREGISTRATION_ADDENDUM_PRICING_EARLY.md` (commit `810dda6`, 2026-12-05) before any forecast for those years
-existed. Everything below is reported whatever its sign.*
+existed. Section 12 (management tone in every S&P 500 earnings release) was pre-registered in
+`reports/PREREGISTRATION_ADDENDUM_TONE.md` (commit `3b58663`, 2026-12-06) before any release outside the exploratory
+semiconductor sample was downloaded. Everything below is reported whatever its sign.*
 
 ## 1. Data and design in one page
 
@@ -143,7 +145,7 @@ Tone is almost uncorrelated with the surprises (0.02 with EPS, 0.02 with revenue
 (0.09), so it is not a restatement of the numbers - but in this sample it adds no explanatory power out of sample.
 The point estimate (more positive releases, slightly better reactions) is in the direction the literature reports;
 with 891 training events the interval is about +-40 bp per standard deviation, too wide to separate a real effect of
-that size from zero.
+that size from zero. Section 12 repeats the test, pre-registered, on every S&P 500 announcement since August 2004.
 
 ## 6. Do probabilistic forecasts improve decisions? (section F)
 
@@ -420,7 +422,128 @@ Revenue-surprise distributions: CRPS S0 0.0279, S1 0.0264, **S2 0.0238**, with S
 rates reached new highs (79% for EPS) and calibration errors widened (B4 ECE 0.045 for EPS beats), the familiar cost
 of a drifting base rate.
 
-## 12. Deviations, failures and what is not done
+## 12. Management tone in every S&P 500 earnings release (section K, pre-registered addendum 4)
+
+The semiconductor study in section 5 could not tell an effect of a few tens of basis points from zero. Addendum 4
+(`3b58663`) fixed the same test for every S&P 500 announcement since 8-K item 2.02 began on 23 August 2004, before
+any of the new releases was downloaded; the code (`0ba0257`) followed it.
+
+**Data.** Section E's reaction sample from 2004-08-23 to 2025-12-31: 42,294 announcements by 943 companies. Each is
+paired, through the company's current Compustat CIK, with the original 8-K listing item 2.02 that EDGAR accepted
+between 3 days before and 6 days after the I/B/E/S announcement date (New York time; the closest filing, one filing
+per announcement): 39,734 announcements (93.9%), 95% of them filed on the announcement date itself. The release is
+the filing's EX-99.1 exhibit (else the next EX-99 in a fixed order), turned into text with the standard library.
+All 39,734 filings were downloaded (39,824 requests, none failed); 39,362 contain a release with text and 39,342
+(99.0% of the matched) a release of at least 100 words once table rows, contact lines and safe-harbour paragraphs are
+removed. The pre-run data check asked for 90% of matched announcements in every year; the lowest was 95.1% (2004):
+
+| | 2004 | 2005 | 2006 | 2007 | 2008 | 2009 | 2010 | 2011 | 2012 | 2013 | 2014 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| announcements | 534 | 1,965 | 1,950 | 1,973 | 1,981 | 1,978 | 1,981 | 1,978 | 1,990 | 1,984 | 1,993 |
+| matched to an 8-K | 472 | 1,733 | 1,731 | 1,764 | 1,802 | 1,825 | 1,849 | 1,833 | 1,847 | 1,847 | 1,863 |
+| release of 100+ words | 449 | 1,662 | 1,679 | 1,723 | 1,771 | 1,799 | 1,830 | 1,818 | 1,835 | 1,831 | 1,850 |
+| share of matched | 95.1% | 95.9% | 97.0% | 97.7% | 98.3% | 98.6% | 99.0% | 99.2% | 99.4% | 99.1% | 99.3% |
+
+| | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| announcements | 2,001 | 1,999 | 2,002 | 2,006 | 1,997 | 1,997 | 2,003 | 1,996 | 1,998 | 1,995 | 1,993 |
+| matched to an 8-K | 1,871 | 1,885 | 1,898 | 1,915 | 1,922 | 1,929 | 1,945 | 1,935 | 1,953 | 1,957 | 1,958 |
+| release of 100+ words | 1,859 | 1,875 | 1,891 | 1,903 | 1,913 | 1,923 | 1,940 | 1,927 | 1,951 | 1,955 | 1,958 |
+| share of matched | 99.4% | 99.5% | 99.6% | 99.4% | 99.5% | 99.7% | 99.7% | 99.6% | 99.9% | 99.9% | 100.0% |
+
+Matching is weakest in 2004-2008 (88-91%): a company that now files under a new CIK (Alphabet, Disney, Medtronic)
+loses its earlier filings. The addendum stated this and it was not repaired.
+
+**Test.** Section E's R2 (Student-t regression on the surprises, guidance and controls, features winsorised at the
+training 1st and 99th percentiles; Gibbs, 1,500 draws after 500) is fitted on 2004-08-23 to 2018 (25,775
+announcements) and scored on 2019-2025 (13,567 announcements in 352 weeks; 901 companies in all), conditional on the
+realised news. (a) numbers and guidance only; (b) (a) + net tone, Loughran-McDonald 100 x (positive - negative words)
+/ words, standardised on the training years (mean +0.03, sd 0.87); (c) (a) + abnormal tone, net tone minus the mean
+of the company's earlier releases (at least four; 91% of announcements have one), standardised the same way (mean
+-0.09, sd 0.63), with its presence indicator.
+
+| R2 on every analysed announcement | test log score | out-of-sample R^2 | tone per sd, fitted 2004-2018 [95%] | fitted 2004-2025 | refitted on 2019-2025 |
+|---|---|---|---|---|---|
+| (a) numbers and guidance only | 1.42249 | 6.56% | - | - | - |
+| (b) + net tone | 1.42317 | 6.66% | +16.7 bp [+10.6, +23.0] | +17.9 bp [+11.9, +23.9] | +17.7 bp [+7.3, +28.7] |
+| (c) + abnormal tone | 1.42305 | 6.64% | +10.3 bp [+3.3, +17.0] | +14.1 bp [+8.3, +20.0] | +19.5 bp [+9.0, +30.1] |
+
+| | Hypothesis | Result |
+|---|---|---|
+| HT1 | (b) beats (a) in test log score | **supported**: +0.00068 [+0.00007, +0.00129] per announcement, Holm p 0.014 |
+| HT2 | (b)'s predictive mean has a lower squared error than (a)'s | **supported**: out-of-sample R^2 +0.10 percentage points [+0.02, +0.18], Holm p 0.013 |
+| HT3 | (c) beats (a) in test log score | **supported**: +0.00056 [+0.00016, +0.00096], Holm p 0.0075 |
+
+Differences per test announcement, block bootstrap over the 352 weeks; p is the share of resamples whose mean gain is
+at or below zero (0.014, 0.0065, 0.0025), Holm-adjusted across the three. The stated expectation was "supported" for
+HT1 and HT2 and "not supported" for HT3, because abnormal tone had a coefficient of zero in the semiconductor sample;
+HT3 came out supported. HT1's gain is about what the addendum's power calculation gives for an effect of 17 bp
+(0.0006).
+
+Robustness, all fixed in the addendum (net tone against (a), each on its own test announcements; p as above, single
+checks without adjustment):
+
+| Check | fitted / scored | log-score gain [95%] | p | R^2 gain | tone per sd, fitted [95%] |
+|---|---|---|---|---|---|
+| 1. matches within one day of the announcement | 25,408 / 13,537 | +0.00056 [-0.00005, +0.00118] | 0.0335 | +0.10 pp | +16.9 bp [+10.4, +23.5] |
+| 2. CAR[-1,+1] | 25,775 / 13,567 | +0.00086 [+0.00011, +0.00164] | 0.0070 | +0.15 pp | +19.1 bp [+12.6, +25.3] |
+| 3. R1 (normal errors) | 25,775 / 13,567 | +0.00052 [-0.00012, +0.00120] | 0.0580 | +0.10 pp | +22.5 bp [+15.0, +30.0] |
+| 4. positive and negative word shares | 25,775 / 13,567 | +0.00041 [-0.00017, +0.00101] | 0.0775 | +0.09 pp | positive +12.2 bp [+6.2, +18.1], negative -11.8 bp [-18.1, -5.3] |
+| 5. fitted 2004-2014, scored 2015-2018 | 18,247 / 7,528 | +0.00064 [-0.00012, +0.00141] | 0.0500 | +0.15 pp | +17.8 bp [+10.1, +25.1] |
+| 6. uncleaned release | 25,775 / 13,567 | +0.00031 [-0.00016, +0.00080] | 0.0995 | +0.06 pp | +12.1 bp [+5.7, +18.3] |
+| 7. without the 25 companies of the exploratory study | 24,867 / 13,083 | +0.00048 [-0.00011, +0.00108] | 0.0605 | +0.09 pp | +15.5 bp [+9.4, +22.1] |
+
+The coefficient stays positive with an interval above zero in all seven: 15-23 bp per standard deviation, 12 bp on the
+uncleaned release (tables and boilerplate dilute the words), and positive and negative words weigh about equally. The
+out-of-sample gain is less sturdy: every estimate is positive (+0.00031 to +0.00086), but only the one-day match and
+CAR[-1,+1] have p below 0.05, and only CAR[-1,+1]'s interval excludes zero. With a standard error of about 0.0003 on
+a gain of about 0.0006, single checks landing either side of 0.05 is what to expect.
+
+**Pre-specified summaries (no hypothesis).** Tone is nearly uncorrelated with the news in the same release (Pearson,
+all 39,342 announcements): 0.04 with the EPS surprise, 0.03 with the revenue surprise, 0.02 with next-quarter revenue
+guidance and 0.01 with fiscal-year EPS guidance against the consensus. Test period by decile of net tone:
+
+| net-tone decile (training cutoffs) | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| test announcements | 1,284 | 1,652 | 1,684 | 1,525 | 1,572 | 1,369 | 1,345 | 1,227 | 1,147 | 762 |
+| mean tone (training sd) | -1.73 | -0.93 | -0.56 | -0.30 | -0.08 | +0.13 | +0.34 | +0.58 | +0.91 | +1.68 |
+| mean CAR[0,+1] | -0.56% | -0.23% | -0.21% | -0.21% | +0.14% | -0.14% | +0.11% | -0.06% | +0.12% | +0.34% |
+| mean residual of (a) | -0.61% | -0.41% | -0.37% | -0.33% | +0.01% | -0.25% | -0.11% | -0.30% | -0.06% | +0.10% |
+| standard error | 0.18 | 0.15 | 0.15 | 0.14 | 0.15 | 0.16 | 0.17 | 0.17 | 0.19 | 0.23 |
+
+From the least to the most positive tenth of releases the mean residual rises from -0.61% to +0.10%, unevenly in
+between. Fewer test releases fall in the top decile than in the bottom one: releases have become less positive.
+
+| | 2004 | 2005 | 2006 | 2007 | 2008 | 2009 | 2010 | 2011 | 2012 | 2013 | 2014 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| releases | 449 | 1,662 | 1,679 | 1,723 | 1,771 | 1,799 | 1,830 | 1,818 | 1,835 | 1,831 | 1,850 |
+| mean net tone | +0.18 | +0.23 | +0.16 | +0.12 | -0.03 | -0.35 | +0.00 | +0.08 | +0.02 | +0.04 | +0.07 |
+| standard deviation | 1.02 | 0.96 | 0.91 | 0.88 | 0.97 | 0.93 | 0.95 | 0.88 | 0.85 | 0.83 | 0.82 |
+| share net positive | 59% | 61% | 60% | 57% | 50% | 35% | 51% | 53% | 51% | 52% | 53% |
+| median words | 1,890 | 1,911 | 2,087 | 2,135 | 2,169 | 2,193 | 2,219 | 2,316 | 2,318 | 2,284 | 2,307 |
+
+| | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| releases | 1,859 | 1,875 | 1,891 | 1,903 | 1,913 | 1,923 | 1,940 | 1,927 | 1,951 | 1,955 | 1,958 |
+| mean net tone | -0.02 | -0.04 | +0.03 | +0.11 | +0.03 | -0.20 | -0.03 | -0.05 | -0.09 | -0.08 | -0.07 |
+| standard deviation | 0.80 | 0.77 | 0.77 | 0.74 | 0.72 | 0.76 | 0.75 | 0.75 | 0.76 | 0.75 | 0.76 |
+| share net positive | 47% | 46% | 50% | 57% | 51% | 39% | 47% | 45% | 44% | 45% | 46% |
+| median words | 2,390 | 2,589 | 2,605 | 2,851 | 2,771 | 2,871 | 2,927 | 2,912 | 2,852 | 2,814 | 2,858 |
+
+Tone dips in downturns (2009: mean -0.35, 35% of releases net positive; 2020: -0.20 and 39%) and has run lower since
+2019 than before 2008. Releases grew longer (median words after cleaning) and more uniform in tone.
+
+**What it means.** The words of an earnings release carry information that its numbers and guidance do not, and
+prices use it: a release one standard deviation more positive goes with about 17 bp more CAR[0,+1] given the surprises
+and guidance, the same in the fitting years, over all years and in the test years alone. That is about the size of a
+revenue surprise's effect and a fifth of an EPS beat's (section 5). Out of sample the improvement is small (R^2 from
+6.56% to 6.66%) and visible only at this scale: the semiconductor study's estimates (+23 bp fitted, +36 bp over all
+years) pointed the same way with intervals more than six times as wide. Tone measured against the company's own
+earlier releases helps too (HT3), which the addendum did not expect. A release delivers the numbers and the words at
+the same moment, so this describes how prices read a release, not a signal available before it; no trading claim
+follows.
+
+## 13. Deviations, failures and what is not done
 
 * **Data fixes after pre-registration** (no effect on 2004-2025): the 2026 extension needed CRSP membership and the
   CRSP-I/B/E/S link carried forward past 2025-12-31 (both end there); the 2004-2025 panel is byte-for-byte the same
@@ -452,6 +575,22 @@ of a drifting base rate.
   slope of CAR on E[d] alone (it matched to six decimals). This is a property of least squares, not an extra test. The
   G4 forecasts for 2009 rest on a fit with R-hat 1.046 and bulk ESS 71 at section 9's run length (2 chains x 400
   draws; every other year R-hat <= 1.017, ESS >= 212); G4 enters only as a robustness check.
+* **Section K (management tone, addendum 4)**: the addendum (`3b58663`) was written after the exploratory study
+  (section 5) and after seeing filing metadata only (item 2.02 filing counts, filing-to-announcement gaps and match
+  rates, all in the addendum). The code (`0ba0257`) followed it and preceded the download. Three fixes were committed
+  before the real run, each found by a placebo run with noise returns or by the word-count data check, none involving
+  a real return: an empty comparison could have counted as support, and robustness check 7 did not find the
+  exploratory release cache from a git worktree (`c4575b9`); 8-Ks filed jointly by two registrants (111 accessions,
+  e.g. Southern Company with Southern Company Gas) are listed under both CIKs, and re-attaching the item list after
+  the match repeated 101 of the 39,734 matches (`c8e8a54`, which also reports HT2's interval in R^2 units; the match
+  itself and the download were unaffected); and fits now stop if a feature is constant in the fitting rows but not in
+  the scored ones, which a placebo with an early split produced for gross-margin data, absent before 2006-07
+  (`d96af28`). The placebo runs on the partial download computed tone, against noise, before the data check on the full
+  download; nothing in the extraction changed after them. The real run (`d96af28`) ran once. Not as planned: the
+  download ran as a background task of the working session rather than a detached process (3 hours 21 minutes at 3.3
+  requests a second; nothing failed, so the retry passes the addendum allowed were not needed). Companies are matched
+  through their current Compustat CIK, as the addendum states: WRDS's historical CIK link could not be reached (one
+  connection attempt timed out and was not retried), so the CIK changes stay unrepaired.
 * **Known biases**: current (not point-in-time) GICS sectors in B4's sector effects; I/B/E/S announcement times;
   monthly rather than final consensus. Costs ignore the index hedge.
 * **What would change the conclusions**: a forecast that uses information *not* already public at the origin

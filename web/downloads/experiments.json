@@ -1,10 +1,10 @@
 {
  "schema": "bec.experiment_registry",
  "schema_version": "1.0",
- "generated_at": "2026-12-06T03:22:22Z",
+ "generated_at": "2026-12-07T06:04:41Z",
  "package_version": "0.1.0",
  "model_version": "bec-0.1.0",
- "git_commit": "2197c888ddeb2e9bc01d8f904092f13bd3062330",
+ "git_commit": "d96af28625a97196a0741edb6e948c0aee502993",
  "experiment_id": "REGISTRY",
  "config": {},
  "config_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -15,9 +15,9 @@
    "experiment_id": "EXP-A-base-rates",
    "schema": "bec.base_rates_by_year",
    "file": "results/beat/base_rates_by_year.json",
-   "generated_at": "2026-12-06T03:22:22Z",
+   "generated_at": "2026-12-07T06:04:41Z",
    "model_version": "bec-0.1.0",
-   "git_commit": "2197c888ddeb2e9bc01d8f904092f13bd3062330",
+   "git_commit": "d96af28625a97196a0741edb6e948c0aee502993",
    "result_kind": "in_sample",
    "data_provenance": [
     "ibes"
@@ -131,9 +131,9 @@
    "experiment_id": "EXP-I-shares",
    "schema": "bec.guidance_shares_by_year",
    "file": "results/guidance/shares_by_year.json",
-   "generated_at": "2026-12-06T03:22:22Z",
+   "generated_at": "2026-12-07T06:04:41Z",
    "model_version": "bec-0.1.0",
-   "git_commit": "2197c888ddeb2e9bc01d8f904092f13bd3062330",
+   "git_commit": "d96af28625a97196a0741edb6e948c0aee502993",
    "result_kind": "in_sample",
    "data_provenance": [
     "ibes",
@@ -189,6 +189,36 @@
    "data_provenance": [
     "ibes",
     "crsp"
+   ]
+  },
+  {
+   "experiment_id": "EXP-K-releases",
+   "schema": "bec.release_match",
+   "file": "results/reaction/release_match.json",
+   "generated_at": "2026-12-06T19:59:18Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "d96af28625a97196a0741edb6e948c0aee502993",
+   "result_kind": "in_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp",
+    "compustat",
+    "sec_8k"
+   ]
+  },
+  {
+   "experiment_id": "EXP-K-tone",
+   "schema": "bec.tone_sp500",
+   "file": "results/reaction/tone_sp500.json",
+   "generated_at": "2026-12-07T01:14:50Z",
+   "model_version": "bec-0.1.0",
+   "git_commit": "d96af28625a97196a0741edb6e948c0aee502993",
+   "result_kind": "out_of_sample",
+   "data_provenance": [
+    "ibes",
+    "crsp",
+    "compustat",
+    "sec_8k"
    ]
   },
   {

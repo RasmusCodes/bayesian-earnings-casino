@@ -47,7 +47,7 @@ def strip_beat(doc: dict) -> dict:
 def main() -> None:
     research = {"preregistration_commit": "47a3ac9", "preregistration_addendum_commit": "286ea64",
                 "preregistration_addendum2_commit": "e832388", "preregistration_addendum3_commit": "810dda6",
-                "sections": {}}
+                "preregistration_addendum4_commit": "3b58663", "sections": {}}
     beat = {}
     for t in ("eps_beat", "rev_beat", "gm_miss", "ebitda_beat"):
         doc = load(f"beat/{t}.json")
@@ -90,7 +90,8 @@ def main() -> None:
                       ("samplers", "samplers/sampler_comparison.json"), ("driver_priors", "priors/driver_priors.json"),
                       ("guidance", "guidance/guidance_revisions.json"), ("guidance_shares_by_year", "guidance/shares_by_year.json"),
                       ("guidance_pricing", "pricing/guidance_pricing.json"),
-                      ("guidance_pricing_early", "pricing/guidance_pricing_early.json")):
+                      ("guidance_pricing_early", "pricing/guidance_pricing_early.json"),
+                      ("tone_sp500", "reaction/tone_sp500.json"), ("release_match", "reaction/release_match.json")):
         doc = load(rel)
         if doc:
             research[name] = doc["payload"]
@@ -125,6 +126,12 @@ def main() -> None:
     pe = research.get("guidance_pricing_early", {}).get("hypotheses", {})
     add("HJ3", "J. the same test on 2005-2014 (addendum 3)", pe.get("HJ3"), "estimate", "CAR pp per unit of expected direction")
     add("HJ4", "J. the same test on 2005-2014 (addendum 3)", pe.get("HJ4"), "estimate", "b_e - b_u, CAR pp")
+    th = research.get("tone_sp500", {}).get("hypotheses", {})
+    add("HT1", "K. management tone, all S&P 500 (addendum 4)", th.get("HT1"), "estimate", "log score difference")
+    if th.get("HT2"):               # shown in R^2 units (the squared-error gain divided by the test variance)
+        add("HT2", "K. management tone, all S&P 500 (addendum 4)", {**th["HT2"], "lo": th["HT2"].get("r2_gain_lo"),
+            "hi": th["HT2"].get("r2_gain_hi")}, "r2_gain", "out-of-sample R^2 difference")
+    add("HT3", "K. management tone, all S&P 500 (addendum 4)", th.get("HT3"), "estimate", "log score difference")
     research["hypotheses"] = hyps
     # RTS quant terminal SDK format: explicit out-of-sample status, costs, period and verdict per hypothesis
     import datetime as _dt
@@ -137,11 +144,14 @@ def main() -> None:
                     "result_kind": "historical_backtest" if hy["id"] in ("H8", "H9") else "out_of_sample_forecast",
                     "period": ("2005-2014, years before the validation period (pre-registered, addendum 3 810dda6)"
                                if hy["id"] in ("HJ3", "HJ4") else
+                               "2019-2025 test (pre-registered, addendum 4 3b58663; fitted 2004-08-23..2018)"
+                               if hy["id"].startswith("HT") else
                                "2019-2025 test (pre-registered" + (", addendum 286ea64" if hy["id"].startswith("HG") else "")
                                + (", addendum 2 e832388" if hy["id"].startswith("HJ") else "")
                                + ", validation 2015-2018)"), "hypothesis": hy["id"],
                     "verdict": "supported" if hy["supported"] else "not supported",
-                    "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"})
+                    "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+                               + (" + SEC EDGAR 8-K item 2.02 press releases" if hy["id"].startswith("HT") else "")})
     (RES / "rts_experiments.json").write_text(json.dumps(_clean(rts), indent=1) + "\n", encoding="utf-8")
     # experiment registry (machine-readable)
     exps = []

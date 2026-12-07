@@ -28,6 +28,11 @@
 `research` and `reaction` never import the web code; outcome forecasting (A-D) and market reaction (E) are separate
 modules joined only in the decision test (F).
 
+**Press releases (section K).** `data/releases.py` indexes EDGAR 8-K item 2.02 filings, matches them to
+announcements and turns the EX-99 exhibits into text with the standard library; `scripts/fetch_releases.py` runs it
+(resumable, throttled), and `reaction/tone.py` scores the text with the Loughran-McDonald word lists for
+`run_research.py tone_sp500`. The release cache stays local (`data/raw/releases/`).
+
 **Determinism.** Every stochastic step takes an explicit seed (`numpy.random.default_rng`, `SeedSequence.spawn` for
 chains). Re-running a section reproduces its outputs exactly.
 

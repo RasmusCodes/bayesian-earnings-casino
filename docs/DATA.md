@@ -6,7 +6,7 @@
 | I/B/E/S (LSEG) via WRDS | consensus snapshots (EPS, revenue, gross margin, EBITDA, ...), actuals with announcement times, company guidance, surprise summaries | your WRDS account | licensed | **no** - only derived statistics |
 | CRSP via WRDS | daily returns, prices, quotes (to 2025-12-31), S&P 500 membership and index | your WRDS account | licensed | **no** - only derived statistics |
 | Compustat via WRDS | quarterly line items for population priors | your WRDS account | licensed | **no** - only aggregate prior parameters |
-| SEC EDGAR 8-K item 2.02 press releases | text of earnings releases for the tone study (semiconductor companies) | read from a local cache (`BEC_RELEASES_DIR`, format in `bec/reaction/tone.py`) | public domain | no - only tone statistics |
+| SEC EDGAR 8-K item 2.02 press releases | text of earnings releases: every matched S&P 500 announcement since 2004-08-23 (section K, addendum 4); 27 semiconductor companies in the exploratory study (section E) | `scripts/fetch_releases.py` into `data/raw/releases/` or `BEC_RELEASES_DIR` (format in `bec/data/releases.py`) | public domain | no - only tone statistics and match rates |
 | Loughran-McDonald master dictionary | positive / negative / uncertainty word lists | download from sraf.nd.edu, `BEC_LM_DICTIONARY` or `data/raw/lm/` | free for academic use | no |
 | Synthetic | panels with known answers: beat probabilities, surprises, guidance revisions and how prices react to them | `bec.data.synthetic` | MIT | generated on demand |
 | Your CSVs | history, expectations (e.g. your own consensus), events | `bec.data.csv_provider` | yours | never committed by the code |
@@ -52,6 +52,35 @@ One row per (I/B/E/S ticker, fiscal quarter):
   timing-robust check (correlation 0.92); run-up CAR[-21,-2]; drift CAR[+2,+61];
 * **costs**: closing quoted half-spread two sessions before the announcement;
 * **sector**: Compustat GICS sector (current classification - a known, minor look-ahead in grouping only).
+
+## Earnings press releases (`bec/data/releases.py`, `scripts/fetch_releases.py`)
+
+Section K needs the press release behind every S&P 500 announcement since 8-K item 2.02 ("results of operations")
+began on 2004-08-23. Four steps, each resumable:
+
+* **index** - one EDGAR submissions file per company (`data.sec.gov/submissions/CIK##########.json` plus its older
+  pages), CIK from Compustat's `comp.company` (the current CIK; WRDS's historical CIK link was not reachable when
+  the sample was fixed, so a company that now files under a new holding company is matched only from that
+  company's first filing). 8-Ks whose item list includes 2.02 go to `data/processed/item202_filings.parquet`.
+* **match** - for each I/B/E/S announcement, the item 2.02 8-K accepted between 3 days before and 6 days after the
+  announcement date (acceptance time converted to New York dates); closest first, ties to the earlier filing, and
+  one filing per announcement. Match rates by year, and the day-gap distribution, are in
+  `results/reaction/release_match.json`.
+* **fetch** - one request per filing (the full submission text file), at most 5 requests a second under SEC's
+  10-per-second limit, user agent from `BEC_SEC_USER_AGENT` (a generic one otherwise, which `www.sec.gov` may
+  refuse: SEC asks automated clients to name a contact). The
+  EX-99 exhibits are converted to text with the standard library: HTML table rows become `a | b | c` lines,
+  paragraphs are separated by blank lines, plain-text number columns become rows, PDFs and uuencoded files are
+  skipped. Only the text is kept (gzip JSON per filing, with the SHA-256 of the raw bytes); a failure is logged in
+  `_status.jsonl` and retried by the next run.
+* **report** - per year: matched, fetched, with a press release, with at least 100 words after cleaning
+  (`bec.reaction.tone.clean_release_text`). The release is the EX-99.1, else EX-99.01, EX-99, an exhibit described
+  as a press release, or the first EX-99 with text.
+
+```bash
+BEC_SEC_USER_AGENT="Your Name your@email" python scripts/fetch_releases.py all     # index, match, fetch, report
+python scripts/run_research.py tone_sp500
+```
 
 ## Template histories (`bec/data/sec.py`)
 

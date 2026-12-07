@@ -6,7 +6,7 @@
    "ci_low": -0.03296064647902578,
    "ci_high": -0.023441768908746365
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -22,7 +22,7 @@
    "ci_low": -0.033623100964931645,
    "ci_high": -0.02646416921281607
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -38,7 +38,7 @@
    "ci_low": 1.0911311597289537,
    "ci_high": 1.2109673224601718
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -54,7 +54,7 @@
    "ci_low": -0.002259075162070273,
    "ci_high": -0.0018231468735793819
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -70,7 +70,7 @@
    "ci_low": -0.002212616438407963,
    "ci_high": -0.0015283266015738684
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -86,7 +86,7 @@
    "ci_low": 0.0347475817310104,
    "ci_high": 0.06971515380307376
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -102,7 +102,7 @@
    "ci_low": 0.00019766692744238067,
    "ci_high": 0.00030227541396777007
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -118,7 +118,7 @@
    "ci_low": null,
    "ci_high": null
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "stated",
   "result_kind": "historical_backtest",
@@ -134,7 +134,7 @@
    "ci_low": -0.1833575603024914,
    "ci_high": 0.7718614349425547
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "stated",
   "result_kind": "historical_backtest",
@@ -150,7 +150,7 @@
    "ci_low": -0.054552911909293705,
    "ci_high": -0.044219777895532546
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -166,7 +166,7 @@
    "ci_low": -0.02331135799093398,
    "ci_high": -0.002574588205880532
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -182,7 +182,7 @@
    "ci_low": -1.580157118772214,
    "ci_high": -0.0026937703820205192
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -198,7 +198,7 @@
    "ci_low": -3.6025408712118154,
    "ci_high": -1.9333578585380469
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -214,7 +214,7 @@
    "ci_low": -1.1805517679275295,
    "ci_high": 0.029490149933131492
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -230,7 +230,7 @@
    "ci_low": -2.8854089887435537,
    "ci_high": -1.576005732181237
   },
-  "logged": "2026-12-05T22:22:22",
+  "logged": "2026-12-07T01:04:41",
   "oos": true,
   "costs": "not applicable",
   "result_kind": "out_of_sample_forecast",
@@ -238,5 +238,53 @@
   "hypothesis": "HJ4",
   "verdict": "supported",
   "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS"
+ },
+ {
+  "name": "HT1: net tone raises R2's test log score (2019-2025)",
+  "metrics": {
+   "estimate": 0.0006769675398680148,
+   "ci_low": 6.928263413397864e-05,
+   "ci_high": 0.0012858269589508446
+  },
+  "logged": "2026-12-07T01:04:41",
+  "oos": true,
+  "costs": "not applicable",
+  "result_kind": "out_of_sample_forecast",
+  "period": "2019-2025 test (pre-registered, addendum 4 3b58663; fitted 2004-08-23..2018)",
+  "hypothesis": "HT1",
+  "verdict": "supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS + SEC EDGAR 8-K item 2.02 press releases"
+ },
+ {
+  "name": "HT2: net tone lowers the squared error of R2's predictive mean (2019-2025)",
+  "metrics": {
+   "estimate": 0.0009746660921272632,
+   "ci_low": 0.00017965629831754725,
+   "ci_high": 0.0017583087840454623
+  },
+  "logged": "2026-12-07T01:04:41",
+  "oos": true,
+  "costs": "not applicable",
+  "result_kind": "out_of_sample_forecast",
+  "period": "2019-2025 test (pre-registered, addendum 4 3b58663; fitted 2004-08-23..2018)",
+  "hypothesis": "HT2",
+  "verdict": "supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS + SEC EDGAR 8-K item 2.02 press releases"
+ },
+ {
+  "name": "HT3: abnormal tone (vs the company's earlier releases) raises R2's test log score (2019-2025)",
+  "metrics": {
+   "estimate": 0.0005583856371882553,
+   "ci_low": 0.00016057846319523166,
+   "ci_high": 0.0009608241688994061
+  },
+  "logged": "2026-12-07T01:04:41",
+  "oos": true,
+  "costs": "not applicable",
+  "result_kind": "out_of_sample_forecast",
+  "period": "2019-2025 test (pre-registered, addendum 4 3b58663; fitted 2004-08-23..2018)",
+  "hypothesis": "HT3",
+  "verdict": "supported",
+  "dataset": "S&P 500 announcements, I/B/E/S + CRSP via WRDS + SEC EDGAR 8-K item 2.02 press releases"
  }
 ]

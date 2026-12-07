@@ -113,7 +113,8 @@
           pre-registered (commit <code>${h(R.preregistration_commit || "")}</code>) before the validation and test years were touched${R.preregistration_addendum_commit ?
           `; the guidance-revision hypotheses HG1-HG2 in an addendum (<code>${h(R.preregistration_addendum_commit)}</code>) before any revision model was fitted` : ""}${R.preregistration_addendum2_commit ?
           `; HJ1-HJ2, whether the predictable part of a revision is already priced, in a second addendum (<code>${h(R.preregistration_addendum2_commit)}</code>) before any return was examined` : ""}${R.preregistration_addendum3_commit ?
-          `; and HJ3-HJ4, the same test on 2005-2014, in a third (<code>${h(R.preregistration_addendum3_commit)}</code>) before any forecast for those years existed` : ""}.</p>
+          `;${R.preregistration_addendum4_commit ? "" : " and"} HJ3-HJ4, the same test on 2005-2014, in a third (<code>${h(R.preregistration_addendum3_commit)}</code>) before any forecast for those years existed` : ""}${R.preregistration_addendum4_commit ?
+          `; and HT1-HT3, whether the tone of the press release adds anything once the numbers and guidance are known, in a fourth (<code>${h(R.preregistration_addendum4_commit)}</code>) before any S&amp;P 500 release outside the exploratory semiconductor study was downloaded` : ""}.</p>
           <p class="bec-note">Outcome forecasts and price reactions are modelled separately on purpose: knowing the result is not the same as
           knowing how the market will take it.</p>`)}
         ${card("Headline results", "test period 2019-2025, out of sample", `<div class="bec-stats">
@@ -138,6 +139,7 @@
         ${card("Data and licences", "", `<ul class="bec-list">
           <li><b>Public</b>: SEC XBRL company facts (templates, history CSVs) - shipped in full.</li>
           <li><b>Licensed</b> (WRDS: I/B/E/S, CRSP, Compustat): used locally; only derived statistics (scores, calibration tables, coefficients) are published. No consensus figure appears here.</li>
+          ${R.tone_sp500 ? `<li><b>Public, not shipped</b>: the earnings press releases (8-K item 2.02, SEC EDGAR) behind section K; only tone statistics are published.</li>` : ""}
           <li>Expectations in the company views are company guidance where public, otherwise a labelled naive benchmark - type your own consensus to replace it.</li></ul>`)}
       </div>`;
   }
@@ -720,6 +722,70 @@
         ${groups.map(([lab, q]) => `<tr><td colspan="7"><b>${lab}</b></td></tr>${q.map(qrow).join("")}`).join("")}
         </tbody></table>`)}`;
   }
+  const TKL = { "match within +-1 day": "filing within &plusmn;1 day of the I/B/E/S date", "CAR[-1,+1]": "CAR[-1,+1] instead of CAR[0,+1]",
+                "R1 normal regression": "R1 (normal errors) instead of R2", "positive and negative shares": "positive and negative word shares (two terms)",
+                "fit 2004-2014, score 2015-2018": "fitted 2004-2014, scored 2015-2018", "uncleaned text": "uncleaned text (tables and boilerplate kept)",
+                "excluding the exploratory study's companies": "without the exploratory study's semiconductor companies" };
+  function toneHTML(t, mt) {
+    const v = t.variants || {}, hy = t.hypotheses || {}, f = t.sample_flow || {}, rob = t.robustness || {}, co = t.correlations_with_net_tone || {};
+    const a = v["numbers only"], b = v["numbers + tone"], ab = v["numbers + abnormal tone"];
+    if (!a || !b) return "";
+    const sgn = x => (x >= 0 ? "+" : "");
+    const bp = c => c ? `${sgn(c.per_sd_bp)}${c.per_sd_bp.toFixed(1)} bp <span class="bec-note">[${(c.lo * 1e4).toFixed(1)}, ${(c.hi * 1e4).toFixed(1)}]</span>` : "-";
+    const gain = (x, d = 5) => (x && Number.isFinite(x.estimate) ? `${sgn(x.estimate)}${num(x.estimate, d)} <span class="bec-note">[${num(x.lo, d)}, ${num(x.hi, d)}]</span>` : "n/a");
+    const ppR2 = x => (Number.isFinite(x) ? `${sgn(x)}${(x * 100).toFixed(2)} pp` : "n/a");
+    const hp = x => (x.p_holm < 0.001 ? "&lt; 0.001" : num(x.p_holm, x.p_holm < 0.01 ? 4 : 3));
+    const hrow = (id, x, txt) => (x ? `<li><b>${id}</b> ${h(x.claim)}: ${txt}, Holm p ${hp(x)} - ${verdict(x.supported)}</li>` : "");
+    const coef = (x, k) => ((x || {})[k] || null);
+    const vrow = (lab, x, k) => `<tr><td>${lab}</td><td class="num">${num(x.test_log_score, 5)}</td><td class="num">${pct(x.oos_r2, 2)}</td>
+      <td class="num">${k ? bp(coef(x.coef_train, k)) : "-"}</td><td class="num">${k ? bp(coef(x.coef_full_sample, k)) : "-"}</td>
+      <td class="num">${k ? bp(coef(x.coef_test_refit, k)) : "-"}</td></tr>`;
+    const rrow = (lab, n, g, r2, c) => `<tr><td>${lab}</td><td class="num">${(n || 0).toLocaleString()}</td><td class="num">${gain(g)}</td>
+      <td class="num">${ppR2(r2)}</td><td class="num">${c}</td></tr>`;
+    const robC = r => { const ct = r.coef_train || {}; return ct.tone ? bp(ct.tone) :
+      ct.pos && ct.neg ? `pos ${sgn(ct.pos.per_sd_bp)}${ct.pos.per_sd_bp.toFixed(1)}, neg ${sgn(ct.neg.per_sd_bp)}${ct.neg.per_sd_bp.toFixed(1)} bp` : "-"; };
+    const any = ["HT1", "HT2", "HT3"].some(k => hy[k] && hy[k].supported);
+    const ms = (mt && mt.match_rate) ? `${pct(mt.match_rate, 1)} of the ${mt.announcements.toLocaleString()} announcements were matched to an
+      8-K item 2.02 filed between ${-mt.window_days[0]} days before and ${mt.window_days[1]} days after the I/B/E/S date (${mt.gap_days && mt.gap_days["0"] ?
+      pct(mt.gap_days["0"] / mt.matched, 0) + " on the same day" : ""}); ` : "";
+    return `
+      ${card("Management tone in every S&amp;P 500 earnings release (section K)", `pre-registered addendum 4; ${(f.test || 0).toLocaleString()} test-period announcements, 2019-2025`, `
+        <p class="bec-note">Does the tone of the press release move the price once the numbers and guidance are known? The reaction model R2
+        (Student-t regression on the surprises, guidance and controls) is fitted on 23 August 2004 to 2018 with and without the release's
+        Loughran-McDonald net tone, standardised on the training years, and scored on 2019-2025 conditional on the realised news.
+        Abnormal tone is the release's tone minus the mean of the company's earlier releases (at least four).</p>
+        <table class="bec-table"><thead><tr><th>Reaction model</th><th>test log score</th><th>out-of-sample R&sup2;</th><th>tone per sd, fitted 2004-2018</th>
+          <th>full sample</th><th>refit on 2019-2025</th></tr></thead><tbody>
+          ${vrow("numbers only (R2)", a, null)}${vrow("numbers + net tone", b, "tone")}${ab ? vrow("numbers + abnormal tone", ab, "abn_tone") : ""}
+        </tbody></table>
+        <ul class="bec-list">
+          ${hrow("HT1", hy.HT1, "log-score gain " + gain(hy.HT1))}
+          ${hrow("HT2", hy.HT2, "out-of-sample R&sup2; gain " + ppR2(hy.HT2 && hy.HT2.r2_gain) + (hy.HT2 && Number.isFinite(hy.HT2.r2_gain_lo) ?
+            ` <span class="bec-note">[${ppR2(hy.HT2.r2_gain_lo)}, ${ppR2(hy.HT2.r2_gain_hi)}]</span>` : ""))}
+          ${hrow("HT3", hy.HT3, "log-score gain " + gain(hy.HT3))}
+        </ul>
+        <p class="bec-note">${any ? `Tone adds to the reaction model out of sample on the pre-registered test, by a small margin: out-of-sample
+          R&sup2; ${pct(a.oos_r2, 2)} without it, ${pct(b.oos_r2, 2)} with it.` :
+          "None of the three pre-registered tests finds an out-of-sample gain from tone once the numbers and guidance are in."}
+        Net tone correlates ${num(co.eps_surprise, 2)} with the EPS surprise, ${num(co.revenue_surprise, 2)} with the revenue surprise,
+        ${num(co.next_quarter_revenue_guidance, 2)} with next-quarter revenue guidance against consensus and ${num(co.fiscal_year_eps_guidance, 2)}
+        with full-year EPS guidance against consensus. Weekly block bootstrap, Holm across HT1-HT3.</p>`)}
+      <div class="bec-grid bec-grid--even">
+        ${card("Robustness of the tone gain", "net tone vs numbers only; every check fixed in addendum 4 before the run", `
+          <table class="bec-table"><thead><tr><th>Specification</th><th>test n</th><th>log-score gain</th><th>R&sup2; gain</th><th>tone per sd</th></tr></thead><tbody>
+          ${rrow("<b>pre-registered: net tone, CAR[0,+1], R2</b>", f.test, hy.HT1, hy.HT2 && hy.HT2.r2_gain, bp(coef(b.coef_train, "tone")))}
+          ${Object.entries(rob).map(([k, r]) => rrow(TKL[k] || h(k), r.n_test, r.log_score_gain, r.r2_gain, robC(r))).join("")}
+          </tbody></table>
+          <p class="bec-note">${ms}${(f.matched_with_release_text || 0).toLocaleString()} had a press release in the filing and
+          ${(f.analysed || 0).toLocaleString()} announcements from ${(f.companies || 0).toLocaleString()} companies (releases of at least 100 words,
+          full reaction features) are analysed: ${(f.train || 0).toLocaleString()} fitted, ${(f.test || 0).toLocaleString()} scored.
+          The fitted-2004-2014 row scores 2015-2018 instead of the test years.</p>`)}
+        <section class="bec-card"><div class="bec-card__head"><h3>Announcement return by tone decile</h3><span class="bec-note">test years; decile cutoffs from the training years</span></div>
+          <div class="bec-plot" id="hist-tone-dec"></div>
+          <p class="bec-note">Residual = CAR[0,+1] minus the numbers-only model's predictive mean: what tone would have to explain.</p></section>
+      </div>
+      ${card("Tone of S&amp;P 500 earnings releases by year", "mean Loughran-McDonald net tone (positive minus negative words, % of words) of the analysed releases", `<div class="bec-plot" id="hist-tone-year"></div>`)}`;
+  }
   function history(p) {
     const beat = R.beat || {}, sr = R.surprise || {}, rx = R.reaction, dc = R.decision;
     const years = (beat.eps_beat || {}).by_year || [];
@@ -750,7 +816,9 @@
         ${Object.entries(R.tone.variants).map(([k, v]) => { const c = v.coef_full_sample.tone || v.coef_full_sample.abn_tone; return `<tr><td>${h(k)}</td><td class="num">${num(v.test_log_score, 4)}</td><td class="num">${pct(v.oos_r2, 2)}</td><td class="num">${c ? (c.per_sd_bp >= 0 ? "+" : "") + c.per_sd_bp.toFixed(0) + " bp [" + (c.lo * 1e4).toFixed(0) + ", " + (c.hi * 1e4).toFixed(0) + "]" : "-"}</td></tr>`; }).join("")}
         </tbody></table><p class="bec-note">Loughran-McDonald net tone = 100 x (positive - negative words) / words, after removing table rows, contact lines and
         safe-harbour text. Tone is almost uncorrelated with the surprises (${num(R.tone.corr_tone_eps_surprise, 2)}) but adds nothing out of sample
-        (log-score gain ${num(R.tone.log_score_gain_tone.estimate, 4)} [${num(R.tone.log_score_gain_tone.lo, 4)}, ${num(R.tone.log_score_gain_tone.hi, 4)}]).</p>`) : ""}
+        (log-score gain ${num(R.tone.log_score_gain_tone.estimate, 4)} [${num(R.tone.log_score_gain_tone.lo, 4)}, ${num(R.tone.log_score_gain_tone.hi, 4)}]).
+        ${R.tone_sp500 ? "Section K repeats the test, pre-registered, on every S&amp;P 500 release." : ""}</p>`) : ""}
+      ${R.tone_sp500 ? toneHTML(R.tone_sp500, R.release_match) : ""}
       ${R.guidance ? guidanceHTML(R.guidance) : ""}
       ${R.guidance_pricing ? pricingHTML(R.guidance_pricing, R.guidance_pricing_early) : ""}
       ${dc ? card("Decision test", "", `<table class="bec-table"><thead><tr><th>Strategy</th><th>trades</th><th>net Sharpe</th><th>Newey-West t</th><th>hit rate</th><th>mean net / trade</th></tr></thead><tbody>
@@ -790,6 +858,19 @@
       C.vbars(p.querySelector("#hist-pricing"), { cats: qt.map(r => "Q" + r.quintile), series: [
         ...(qe.length ? [{ name: "2005-2014", values: qe.map(r => r.mean_car / 100), color: C.color(2) }] : []),
         { name: "2019-2025", values: qt.map(r => r.mean_car / 100), color: C.color(1) }], yfmt: v => pct(v, 2), height: 220 });
+    }
+    if (R.tone_sp500 && p.querySelector("#hist-tone-dec")) {
+      const td = R.tone_sp500.test_deciles || [];
+      const lim = 1.15 * Math.max(1e-4, ...td.flatMap(r => [r.mean_car, r.mean_residual]).filter(Number.isFinite).map(Math.abs));
+      C.vbars(p.querySelector("#hist-tone-dec"), { cats: td.map(r => "D" + r.decile), series: [
+        { name: "mean CAR[0,+1]", values: td.map(r => r.mean_car), color: C.color(2) },
+        { name: "residual after the numbers", values: td.map(r => r.mean_residual), color: C.color(1) }],
+        yfmt: v => pct(v, 2), height: 220, ymin: -lim, ymax: lim });
+    }
+    if (R.tone_sp500 && p.querySelector("#hist-tone-year")) {
+      const ty = R.tone_sp500.by_year || [];
+      C.line(p.querySelector("#hist-tone-year"), { series: [{ name: "mean net tone", x: ty.map(r => r.year), y: ty.map(r => r.mean_net_tone), color: C.color(1) }],
+        xfmt: v => String(Math.round(v)), yfmt: v => num(v, 1), height: 200, zero: true });
     }
     if (dc) {
       const cum = dc.cumulative;

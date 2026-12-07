@@ -1,0 +1,648 @@
+{
+ "schema": "bec.tone_sp500",
+ "schema_version": "1.0",
+ "generated_at": "2026-12-07T01:14:50Z",
+ "package_version": "0.1.0",
+ "model_version": "bec-0.1.0",
+ "git_commit": "d96af28625a97196a0741edb6e948c0aee502993",
+ "experiment_id": "EXP-K-tone",
+ "config": {
+  "train": "2004-08-23..2018-12-31",
+  "test": "2019-2025",
+  "dictionary": "LM_MasterDictionary.csv",
+  "model": "R2 Student-t regression, Gibbs 1500 draws after 500, seeds 61/62/63",
+  "bootstrap": "calendar weeks, 2000 resamples, seeds 71-73",
+  "holm": [
+   "HT1",
+   "HT2",
+   "HT3"
+  ],
+  "min_words": 100,
+  "match_window_days": [
+   -3,
+   6
+  ]
+ },
+ "config_sha256": "61508152d9c8eb717a9e438c0c2bcd1d598939b7344ba9e06b2abc407196c671",
+ "data_provenance": [
+  {
+   "source": "LSEG I/B/E/S via WRDS (statsum, act, det_guidance, surpsum)",
+   "licence": "licensed; only derived statistics are published",
+   "key": "ibes"
+  },
+  {
+   "source": "CRSP daily stock file v2 and S&P 500 index via WRDS",
+   "licence": "licensed; only derived statistics are published",
+   "key": "crsp"
+  },
+  {
+   "source": "S&P Compustat quarterly via WRDS",
+   "licence": "licensed; only derived statistics are published",
+   "key": "compustat"
+  },
+  {
+   "source": "SEC EDGAR 8-K item 2.02 filings: submissions index and full submission files",
+   "licence": "public domain (US government)",
+   "key": "sec_8k"
+  }
+ ],
+ "result_kind": "out_of_sample",
+ "payload": {
+  "sample_flow": {
+   "announcements_from_2004_08_23": 42294,
+   "matched": 39734,
+   "matched_with_release_text": 39362,
+   "release_text_under_100_words": 20,
+   "analysed": 39342,
+   "train": 25775,
+   "test": 13567,
+   "companies": 901,
+   "test_weeks": 352
+  },
+  "tone_standardisation_train": {
+   "mean": 0.031579461707037536,
+   "sd": 0.8745110675509272
+  },
+  "abnormal_tone_standardisation_train": {
+   "mean": -0.09256113654750356,
+   "sd": 0.6330703247831191
+  },
+  "share_with_abnormal_tone": 0.9104010980631386,
+  "variants": {
+   "numbers only": {
+    "test_log_score": 1.4224945400849398,
+    "test_mse": 0.00368360545415848,
+    "oos_r2": 0.06564128994599672,
+    "nu_median_full": 5.0,
+    "coef_train": {},
+    "coef_full_sample": {},
+    "coef_test_refit": {}
+   },
+   "numbers + tone": {
+    "test_log_score": 1.423171507624808,
+    "test_mse": 0.003679762941326619,
+    "oos_r2": 0.06661595603812398,
+    "nu_median_full": 5.0,
+    "coef_train": {
+     "tone": {
+      "mean": 0.0016711403694902416,
+      "lo": 0.0010646180330456084,
+      "hi": 0.002295346696135545,
+      "per_sd_bp": 16.711403694902415
+     }
+    },
+    "coef_full_sample": {
+     "tone": {
+      "mean": 0.0017929614198732885,
+      "lo": 0.0011914480408006416,
+      "hi": 0.002388024300964564,
+      "per_sd_bp": 17.929614198732885
+     }
+    },
+    "coef_test_refit": {
+     "tone": {
+      "mean": 0.0017697877400795518,
+      "lo": 0.0007252315320565932,
+      "hi": 0.0028727832543526065,
+      "per_sd_bp": 17.69787740079552
+     }
+    }
+   },
+   "numbers + abnormal tone": {
+    "test_log_score": 1.423052925722128,
+    "test_mse": 0.0036805781500642946,
+    "oos_r2": 0.06640917564482773,
+    "nu_median_full": 5.0,
+    "coef_train": {
+     "abn_tone": {
+      "mean": 0.0010252804456034957,
+      "lo": 0.00033103258001758733,
+      "hi": 0.0017036971677075834,
+      "per_sd_bp": 10.252804456034957
+     },
+     "has_abn": {
+      "mean": -0.0013606358558580756,
+      "lo": -0.0031832680159854672,
+      "hi": 0.0003863513028759293,
+      "per_sd_bp": -13.606358558580757
+     }
+    },
+    "coef_full_sample": {
+     "abn_tone": {
+      "mean": 0.0014146934171046564,
+      "lo": 0.0008312664727387207,
+      "hi": 0.00199869009990627,
+      "per_sd_bp": 14.146934171046565
+     },
+     "has_abn": {
+      "mean": -0.0010102578669310817,
+      "lo": -0.002808143037481415,
+      "hi": 0.0008014404346403084,
+      "per_sd_bp": -10.102578669310818
+     }
+    },
+    "coef_test_refit": {
+     "abn_tone": {
+      "mean": 0.0019543595653795922,
+      "lo": 0.0009026467516954589,
+      "hi": 0.0030075859788427617,
+      "per_sd_bp": 19.543595653795922
+     },
+     "has_abn": {
+      "mean": 0.0016832467966652392,
+      "lo": -0.003741093289494117,
+      "hi": 0.00721548068823975,
+      "per_sd_bp": 16.83246796665239
+     }
+    }
+   }
+  },
+  "hypotheses": {
+   "HT1": {
+    "claim": "net tone raises R2's test log score (2019-2025)",
+    "estimate": 0.0006769675398680148,
+    "lo": 6.928263413397864e-05,
+    "hi": 0.0012858269589508446,
+    "upper_95": 0.0012066148091646777,
+    "lower_95": 0.0001596166787831521,
+    "p_ge_0": 0.986,
+    "p_le_0": 0.014,
+    "n_blocks": 352,
+    "p": 0.014,
+    "p_holm": 0.014,
+    "reject": true,
+    "supported": true
+   },
+   "HT2": {
+    "claim": "net tone lowers the squared error of R2's predictive mean (2019-2025)",
+    "estimate": 3.842512831860904e-06,
+    "lo": 7.082750053437087e-07,
+    "hi": 6.931937121483336e-06,
+    "upper_95": 6.5392271032132115e-06,
+    "lower_95": 1.218513113889251e-06,
+    "p_ge_0": 0.9935,
+    "p_le_0": 0.0065,
+    "n_blocks": 352,
+    "p": 0.0065,
+    "p_holm": 0.013,
+    "reject": true,
+    "r2_gain": 0.0009746660921272632,
+    "r2_gain_lo": 0.00017965629831754725,
+    "r2_gain_hi": 0.0017583087840454623,
+    "supported": true
+   },
+   "HT3": {
+    "claim": "abnormal tone (vs the company's earlier releases) raises R2's test log score (2019-2025)",
+    "estimate": 0.0005583856371882553,
+    "lo": 0.00016057846319523166,
+    "hi": 0.0009608241688994061,
+    "upper_95": 0.0008914553218060916,
+    "lower_95": 0.00021898999038762415,
+    "p_ge_0": 0.9975,
+    "p_le_0": 0.0025,
+    "n_blocks": 352,
+    "p": 0.0025,
+    "p_holm": 0.0075,
+    "reject": true,
+    "supported": true
+   }
+  },
+  "correlations_with_net_tone": {
+   "eps_surprise": 0.036366209581497104,
+   "revenue_surprise": 0.032534798806114325,
+   "next_quarter_revenue_guidance": 0.024824687223345812,
+   "fiscal_year_eps_guidance": 0.008209810282739457
+  },
+  "by_year": [
+   {
+    "year": 2004,
+    "n": 449,
+    "mean_net_tone": 0.1804948566015546,
+    "sd_net_tone": 1.0190353075890728,
+    "share_positive": 0.5879732739420935,
+    "median_words": 1890.0
+   },
+   {
+    "year": 2005,
+    "n": 1662,
+    "mean_net_tone": 0.22694757563063217,
+    "sd_net_tone": 0.9572832572022534,
+    "share_positive": 0.6125150421179302,
+    "median_words": 1911.0
+   },
+   {
+    "year": 2006,
+    "n": 1679,
+    "mean_net_tone": 0.16341330942715196,
+    "sd_net_tone": 0.9072396267082475,
+    "share_positive": 0.6039309112567004,
+    "median_words": 2087.0
+   },
+   {
+    "year": 2007,
+    "n": 1723,
+    "mean_net_tone": 0.12335763816934166,
+    "sd_net_tone": 0.880077791920881,
+    "share_positive": 0.5734184561810796,
+    "median_words": 2135.0
+   },
+   {
+    "year": 2008,
+    "n": 1771,
+    "mean_net_tone": -0.030747397410871746,
+    "sd_net_tone": 0.9713885119713438,
+    "share_positive": 0.5019762845849802,
+    "median_words": 2169.0
+   },
+   {
+    "year": 2009,
+    "n": 1799,
+    "mean_net_tone": -0.35237857932834243,
+    "sd_net_tone": 0.930994190686999,
+    "share_positive": 0.3529738743746526,
+    "median_words": 2193.0
+   },
+   {
+    "year": 2010,
+    "n": 1830,
+    "mean_net_tone": 0.000941789037599446,
+    "sd_net_tone": 0.948699838112713,
+    "share_positive": 0.507103825136612,
+    "median_words": 2219.0
+   },
+   {
+    "year": 2011,
+    "n": 1818,
+    "mean_net_tone": 0.08073963954491989,
+    "sd_net_tone": 0.8816745601636998,
+    "share_positive": 0.5335533553355336,
+    "median_words": 2316.5
+   },
+   {
+    "year": 2012,
+    "n": 1835,
+    "mean_net_tone": 0.02043531669156745,
+    "sd_net_tone": 0.8494944122575634,
+    "share_positive": 0.5138964577656676,
+    "median_words": 2318.0
+   },
+   {
+    "year": 2013,
+    "n": 1831,
+    "mean_net_tone": 0.03965443140755726,
+    "sd_net_tone": 0.8330317890268444,
+    "share_positive": 0.515019115237575,
+    "median_words": 2284.0
+   },
+   {
+    "year": 2014,
+    "n": 1850,
+    "mean_net_tone": 0.07369976043418294,
+    "sd_net_tone": 0.8181222680869409,
+    "share_positive": 0.5324324324324324,
+    "median_words": 2307.0
+   },
+   {
+    "year": 2015,
+    "n": 1859,
+    "mean_net_tone": -0.01767362415266367,
+    "sd_net_tone": 0.8029269472941981,
+    "share_positive": 0.47337278106508873,
+    "median_words": 2390.0
+   },
+   {
+    "year": 2016,
+    "n": 1875,
+    "mean_net_tone": -0.03743903868354478,
+    "sd_net_tone": 0.7748196887090483,
+    "share_positive": 0.4624,
+    "median_words": 2589.0
+   },
+   {
+    "year": 2017,
+    "n": 1891,
+    "mean_net_tone": 0.02749911359923912,
+    "sd_net_tone": 0.7680539380686059,
+    "share_positive": 0.5002644103648863,
+    "median_words": 2605.0
+   },
+   {
+    "year": 2018,
+    "n": 1903,
+    "mean_net_tone": 0.11208196934491615,
+    "sd_net_tone": 0.7352605277901654,
+    "share_positive": 0.5659485023646873,
+    "median_words": 2851.0
+   },
+   {
+    "year": 2019,
+    "n": 1913,
+    "mean_net_tone": 0.03368958265779955,
+    "sd_net_tone": 0.7187268260188262,
+    "share_positive": 0.512807109252483,
+    "median_words": 2771.0
+   },
+   {
+    "year": 2020,
+    "n": 1923,
+    "mean_net_tone": -0.19893185426928262,
+    "sd_net_tone": 0.7601691851964035,
+    "share_positive": 0.39001560062402496,
+    "median_words": 2871.0
+   },
+   {
+    "year": 2021,
+    "n": 1940,
+    "mean_net_tone": -0.02648692929727138,
+    "sd_net_tone": 0.746707019006172,
+    "share_positive": 0.4695876288659794,
+    "median_words": 2927.0
+   },
+   {
+    "year": 2022,
+    "n": 1927,
+    "mean_net_tone": -0.05421172512450409,
+    "sd_net_tone": 0.7516503913711803,
+    "share_positive": 0.44836533471717693,
+    "median_words": 2912.0
+   },
+   {
+    "year": 2023,
+    "n": 1951,
+    "mean_net_tone": -0.09324974620099719,
+    "sd_net_tone": 0.7602877600163402,
+    "share_positive": 0.44131214761660686,
+    "median_words": 2852.0
+   },
+   {
+    "year": 2024,
+    "n": 1955,
+    "mean_net_tone": -0.08327894567574813,
+    "sd_net_tone": 0.7469942890279057,
+    "share_positive": 0.4506393861892583,
+    "median_words": 2814.0
+   },
+   {
+    "year": 2025,
+    "n": 1958,
+    "mean_net_tone": -0.07355394199726058,
+    "sd_net_tone": 0.7596213610902295,
+    "share_positive": 0.4647599591419816,
+    "median_words": 2857.5
+   }
+  ],
+  "test_deciles": [
+   {
+    "decile": 1,
+    "n": 1284,
+    "mean_tone_z": -1.729329704872673,
+    "mean_car": -0.005632897975077883,
+    "mean_residual": -0.006094405382910404,
+    "se_residual": 0.0017660513302712297
+   },
+   {
+    "decile": 2,
+    "n": 1652,
+    "mean_tone_z": -0.9273478047734646,
+    "mean_car": -0.0023116228813559315,
+    "mean_residual": -0.004065357056942068,
+    "se_residual": 0.001501549609401219
+   },
+   {
+    "decile": 3,
+    "n": 1684,
+    "mean_tone_z": -0.5561275992937799,
+    "mean_car": -0.0020629067695961995,
+    "mean_residual": -0.003652870261752082,
+    "se_residual": 0.0015082323330870943
+   },
+   {
+    "decile": 4,
+    "n": 1525,
+    "mean_tone_z": -0.29507218609292674,
+    "mean_car": -0.0020524334426229507,
+    "mean_residual": -0.0032675808296158417,
+    "se_residual": 0.0014403392113527369
+   },
+   {
+    "decile": 5,
+    "n": 1572,
+    "mean_tone_z": -0.07808996393337451,
+    "mean_car": 0.001375881043256998,
+    "mean_residual": 7.072768300892168e-05,
+    "se_residual": 0.001455845330287169
+   },
+   {
+    "decile": 6,
+    "n": 1369,
+    "mean_tone_z": 0.12623082981944092,
+    "mean_car": -0.0013827019722425127,
+    "mean_residual": -0.0025268525232921145,
+    "se_residual": 0.0016156688621890502
+   },
+   {
+    "decile": 7,
+    "n": 1345,
+    "mean_tone_z": 0.33965302199729974,
+    "mean_car": 0.0010951881040892192,
+    "mean_residual": -0.0011404342061619532,
+    "se_residual": 0.0017004042837273732
+   },
+   {
+    "decile": 8,
+    "n": 1227,
+    "mean_tone_z": 0.5827591484229776,
+    "mean_car": -0.000552728606356968,
+    "mean_residual": -0.0029890279350661903,
+    "se_residual": 0.0016979070660756276
+   },
+   {
+    "decile": 9,
+    "n": 1147,
+    "mean_tone_z": 0.9105686221311659,
+    "mean_car": 0.0012266852659110726,
+    "mean_residual": -0.0005913604393736319,
+    "se_residual": 0.0018804761274810369
+   },
+   {
+    "decile": 10,
+    "n": 762,
+    "mean_tone_z": 1.682175908992763,
+    "mean_car": 0.0034315984251968505,
+    "mean_residual": 0.0009758832153571742,
+    "se_residual": 0.002254887379887424
+   }
+  ],
+  "robustness": {
+   "match within +-1 day": {
+    "n_train": 25408,
+    "n_test": 13537,
+    "log_score_gain": {
+     "estimate": 0.0005604756738660068,
+     "lo": -4.5788764402545814e-05,
+     "hi": 0.001181265344327533,
+     "upper_95": 0.0010659422041046764,
+     "lower_95": 6.237931909752764e-05,
+     "p_ge_0": 0.9665,
+     "p_le_0": 0.0335,
+     "n_blocks": 352
+    },
+    "r2_gain": 0.0009640658537996371,
+    "coef_train": {
+     "tone": {
+      "mean": 0.001694396675002956,
+      "lo": 0.0010431016585576922,
+      "hi": 0.002350395008810327,
+      "per_sd_bp": 16.94396675002956
+     }
+    }
+   },
+   "CAR[-1,+1]": {
+    "n_train": 25775,
+    "n_test": 13567,
+    "log_score_gain": {
+     "estimate": 0.0008589770691089713,
+     "lo": 0.00011060142321747315,
+     "hi": 0.0016357492638245348,
+     "upper_95": 0.0015055613293799707,
+     "lower_95": 0.0002433275810786403,
+     "p_ge_0": 0.993,
+     "p_le_0": 0.007,
+     "n_blocks": 352
+    },
+    "r2_gain": 0.001484290273037418,
+    "coef_train": {
+     "tone": {
+      "mean": 0.001911015218680736,
+      "lo": 0.0012568519666338383,
+      "hi": 0.0025322925628927725,
+      "per_sd_bp": 19.11015218680736
+     }
+    }
+   },
+   "R1 normal regression": {
+    "n_train": 25775,
+    "n_test": 13567,
+    "log_score_gain": {
+     "estimate": 0.0005226223914449034,
+     "lo": -0.00012027596145685781,
+     "hi": 0.0011955204466118313,
+     "upper_95": 0.0010903360596672572,
+     "lower_95": -2.210536567828288e-05,
+     "p_ge_0": 0.942,
+     "p_le_0": 0.058,
+     "n_blocks": 352
+    },
+    "r2_gain": 0.0009984023607023335,
+    "coef_train": {
+     "tone": {
+      "mean": 0.002247323060975779,
+      "lo": 0.0014968452860516382,
+      "hi": 0.0030047337437390334,
+      "per_sd_bp": 22.47323060975779
+     }
+    }
+   },
+   "positive and negative shares": {
+    "n_train": 25775,
+    "n_test": 13567,
+    "log_score_gain": {
+     "estimate": 0.00041198340171612303,
+     "lo": -0.00017268230734996098,
+     "hi": 0.0010148482424281878,
+     "upper_95": 0.0009115304712843959,
+     "lower_95": -6.499123623385605e-05,
+     "p_ge_0": 0.9225,
+     "p_le_0": 0.0775,
+     "n_blocks": 352
+    },
+    "r2_gain": 0.0009293404113761327,
+    "coef_train": {
+     "pos": {
+      "mean": 0.0012151685068215404,
+      "lo": 0.0006151084136304434,
+      "hi": 0.0018122270540492434,
+      "per_sd_bp": 12.151685068215404
+     },
+     "neg": {
+      "mean": -0.0011817988133254894,
+      "lo": -0.0018063714983539332,
+      "hi": -0.0005312900827158363,
+      "per_sd_bp": -11.817988133254893
+     }
+    }
+   },
+   "fit 2004-2014, score 2015-2018": {
+    "n_train": 18247,
+    "n_test": 7528,
+    "log_score_gain": {
+     "estimate": 0.0006406443681158208,
+     "lo": -0.00012452007929594566,
+     "hi": 0.0014053645718210067,
+     "upper_95": 0.0012923777138186998,
+     "lower_95": 4.2528356323995037e-07,
+     "p_ge_0": 0.95,
+     "p_le_0": 0.05,
+     "n_blocks": 202
+    },
+    "r2_gain": 0.0015322363587440516,
+    "coef_train": {
+     "tone": {
+      "mean": 0.0017829099402307876,
+      "lo": 0.001010198585474025,
+      "hi": 0.0025143457993785385,
+      "per_sd_bp": 17.829099402307875
+     }
+    }
+   },
+   "uncleaned text": {
+    "n_train": 25775,
+    "n_test": 13567,
+    "log_score_gain": {
+     "estimate": 0.0003146551486650602,
+     "lo": -0.00016002237546016584,
+     "hi": 0.0008022033819014904,
+     "upper_95": 0.0007240218984398674,
+     "lower_95": -8.807704054565995e-05,
+     "p_ge_0": 0.9005,
+     "p_le_0": 0.0995,
+     "n_blocks": 352
+    },
+    "r2_gain": 0.0006258060920059661,
+    "coef_train": {
+     "tone": {
+      "mean": 0.0012146521088253523,
+      "lo": 0.0005722777180210729,
+      "hi": 0.0018283680028750803,
+      "per_sd_bp": 12.146521088253522
+     }
+    }
+   },
+   "excluding the exploratory study's companies": {
+    "n_train": 24867,
+    "n_test": 13083,
+    "log_score_gain": {
+     "estimate": 0.0004779357613051655,
+     "lo": -0.00011411986930392844,
+     "hi": 0.0010795080642696476,
+     "upper_95": 0.0009754264899314822,
+     "lower_95": -1.835531050676338e-05,
+     "p_ge_0": 0.9395,
+     "p_le_0": 0.0605,
+     "n_blocks": 352
+    },
+    "r2_gain": 0.0008762654684997619,
+    "coef_train": {
+     "tone": {
+      "mean": 0.0015549881592212577,
+      "lo": 0.0009421576869736942,
+      "hi": 0.00220947915356511,
+      "per_sd_bp": 15.549881592212577
+     }
+    },
+    "companies_excluded": 25
+   }
+  },
+  "note": "pre-registered addendum 4 (section K); Loughran-McDonald net tone = 100 x (positive - negative) / words after removing tables, contacts and safe-harbour paragraphs; releases from SEC EDGAR 8-K item 2.02"
+ }
+}

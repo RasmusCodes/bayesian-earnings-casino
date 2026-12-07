@@ -1,0 +1,315 @@
+{
+ "schema": "bec.release_match",
+ "schema_version": "1.0",
+ "generated_at": "2026-12-06T19:59:18Z",
+ "package_version": "0.1.0",
+ "model_version": "bec-0.1.0",
+ "git_commit": "d96af28625a97196a0741edb6e948c0aee502993",
+ "experiment_id": "EXP-K-releases",
+ "config": {
+  "window_days": [
+   -3,
+   6
+  ],
+  "first_day": "2004-08-23",
+  "last_day": "2025-12-31",
+  "forms": [
+   "8-K"
+  ],
+  "item": "2.02",
+  "cik_source": "Compustat comp.company"
+ },
+ "config_sha256": "2dfe37fd767edeb9f432f46e07d2a7570038ef5a0d2c41df4da7e311d4150f5f",
+ "data_provenance": [
+  {
+   "source": "LSEG I/B/E/S via WRDS (statsum, act, det_guidance, surpsum)",
+   "licence": "licensed; only derived statistics are published",
+   "key": "ibes"
+  },
+  {
+   "source": "CRSP daily stock file v2 and S&P 500 index via WRDS",
+   "licence": "licensed; only derived statistics are published",
+   "key": "crsp"
+  },
+  {
+   "source": "S&P Compustat quarterly via WRDS",
+   "licence": "licensed; only derived statistics are published",
+   "key": "compustat"
+  },
+  {
+   "source": "SEC EDGAR 8-K item 2.02 filings: submissions index and full submission files",
+   "licence": "public domain (US government)",
+   "key": "sec_8k"
+  }
+ ],
+ "result_kind": "in_sample",
+ "payload": {
+  "window_days": [
+   -3,
+   6
+  ],
+  "announcements": 42294,
+  "with_cik": 41877,
+  "matched": 39734,
+  "match_rate": 0.9394713198089564,
+  "gap_days": {
+   "-3": 27,
+   "-2": 3,
+   "-1": 456,
+   "0": 37780,
+   "1": 1080,
+   "2": 139,
+   "3": 55,
+   "4": 57,
+   "5": 64,
+   "6": 73
+  },
+  "by_year": [
+   {
+    "year": 2004,
+    "announcements": 534,
+    "with_cik": 529,
+    "matched": 472,
+    "fetched": 472,
+    "with_release_text": 449,
+    "with_100_words": 449,
+    "match_rate": 0.8838951310861424
+   },
+   {
+    "year": 2005,
+    "announcements": 1965,
+    "with_cik": 1948,
+    "matched": 1733,
+    "fetched": 1733,
+    "with_release_text": 1664,
+    "with_100_words": 1662,
+    "match_rate": 0.8819338422391858
+   },
+   {
+    "year": 2006,
+    "announcements": 1950,
+    "with_cik": 1930,
+    "matched": 1731,
+    "fetched": 1731,
+    "with_release_text": 1679,
+    "with_100_words": 1679,
+    "match_rate": 0.8876923076923077
+   },
+   {
+    "year": 2007,
+    "announcements": 1973,
+    "with_cik": 1953,
+    "matched": 1764,
+    "fetched": 1764,
+    "with_release_text": 1725,
+    "with_100_words": 1723,
+    "match_rate": 0.8940699442473391
+   },
+   {
+    "year": 2008,
+    "announcements": 1981,
+    "with_cik": 1961,
+    "matched": 1802,
+    "fetched": 1802,
+    "with_release_text": 1772,
+    "with_100_words": 1771,
+    "match_rate": 0.9096415951539626
+   },
+   {
+    "year": 2009,
+    "announcements": 1978,
+    "with_cik": 1957,
+    "matched": 1825,
+    "fetched": 1825,
+    "with_release_text": 1799,
+    "with_100_words": 1799,
+    "match_rate": 0.9226491405460061
+   },
+   {
+    "year": 2010,
+    "announcements": 1981,
+    "with_cik": 1961,
+    "matched": 1849,
+    "fetched": 1849,
+    "with_release_text": 1830,
+    "with_100_words": 1830,
+    "match_rate": 0.93336698637052
+   },
+   {
+    "year": 2011,
+    "announcements": 1978,
+    "with_cik": 1958,
+    "matched": 1833,
+    "fetched": 1833,
+    "with_release_text": 1818,
+    "with_100_words": 1818,
+    "match_rate": 0.9266936299292214
+   },
+   {
+    "year": 2012,
+    "announcements": 1990,
+    "with_cik": 1970,
+    "matched": 1847,
+    "fetched": 1847,
+    "with_release_text": 1835,
+    "with_100_words": 1835,
+    "match_rate": 0.9281407035175879
+   },
+   {
+    "year": 2013,
+    "announcements": 1984,
+    "with_cik": 1966,
+    "matched": 1847,
+    "fetched": 1847,
+    "with_release_text": 1832,
+    "with_100_words": 1831,
+    "match_rate": 0.9309475806451613
+   },
+   {
+    "year": 2014,
+    "announcements": 1993,
+    "with_cik": 1976,
+    "matched": 1863,
+    "fetched": 1863,
+    "with_release_text": 1850,
+    "with_100_words": 1850,
+    "match_rate": 0.9347717009533367
+   },
+   {
+    "year": 2015,
+    "announcements": 2001,
+    "with_cik": 1976,
+    "matched": 1871,
+    "fetched": 1871,
+    "with_release_text": 1859,
+    "with_100_words": 1859,
+    "match_rate": 0.935032483758121
+   },
+   {
+    "year": 2016,
+    "announcements": 1999,
+    "with_cik": 1973,
+    "matched": 1885,
+    "fetched": 1885,
+    "with_release_text": 1875,
+    "with_100_words": 1875,
+    "match_rate": 0.9429714857428715
+   },
+   {
+    "year": 2017,
+    "announcements": 2002,
+    "with_cik": 1976,
+    "matched": 1898,
+    "fetched": 1898,
+    "with_release_text": 1893,
+    "with_100_words": 1891,
+    "match_rate": 0.948051948051948
+   },
+   {
+    "year": 2018,
+    "announcements": 2006,
+    "with_cik": 1984,
+    "matched": 1915,
+    "fetched": 1915,
+    "with_release_text": 1908,
+    "with_100_words": 1903,
+    "match_rate": 0.9546360917248256
+   },
+   {
+    "year": 2019,
+    "announcements": 1997,
+    "with_cik": 1977,
+    "matched": 1922,
+    "fetched": 1922,
+    "with_release_text": 1917,
+    "with_100_words": 1913,
+    "match_rate": 0.9624436654982473
+   },
+   {
+    "year": 2020,
+    "announcements": 1997,
+    "with_cik": 1979,
+    "matched": 1929,
+    "fetched": 1929,
+    "with_release_text": 1924,
+    "with_100_words": 1923,
+    "match_rate": 0.9659489233850777
+   },
+   {
+    "year": 2021,
+    "announcements": 2003,
+    "with_cik": 1986,
+    "matched": 1945,
+    "fetched": 1945,
+    "with_release_text": 1940,
+    "with_100_words": 1940,
+    "match_rate": 0.9710434348477284
+   },
+   {
+    "year": 2022,
+    "announcements": 1996,
+    "with_cik": 1979,
+    "matched": 1935,
+    "fetched": 1935,
+    "with_release_text": 1928,
+    "with_100_words": 1927,
+    "match_rate": 0.9694388777555111
+   },
+   {
+    "year": 2023,
+    "announcements": 1998,
+    "with_cik": 1982,
+    "matched": 1953,
+    "fetched": 1953,
+    "with_release_text": 1951,
+    "with_100_words": 1951,
+    "match_rate": 0.9774774774774775
+   },
+   {
+    "year": 2024,
+    "announcements": 1995,
+    "with_cik": 1979,
+    "matched": 1957,
+    "fetched": 1957,
+    "with_release_text": 1956,
+    "with_100_words": 1955,
+    "match_rate": 0.9809523809523809
+   },
+   {
+    "year": 2025,
+    "announcements": 1993,
+    "with_cik": 1977,
+    "matched": 1958,
+    "fetched": 1958,
+    "with_release_text": 1958,
+    "with_100_words": 1958,
+    "match_rate": 0.9824385348720521
+   }
+  ],
+  "fetched": 39734,
+  "with_release_text": 39362,
+  "with_100_words": 39342,
+  "exhibit_types": {
+   "EX-99.1": 33763,
+   "EX-99.2": 9588,
+   "EX-99": 5548,
+   "EX-99.3": 1860,
+   "EX-99.01": 546,
+   "EX-99.4": 257,
+   "EX-99.02": 151,
+   "EX-99.03": 81,
+   "EX-99.1 CHARTER": 77,
+   "EX-99.5": 77,
+   "EX-99.04": 76,
+   "EX-99.05": 75,
+   "EX-99.06": 75,
+   "EX-99.A": 73,
+   "EX-99.07": 61
+  },
+  "fetch_status": {
+   "ok": 39734,
+   "404": 0,
+   "error": 0
+  }
+ }
+}

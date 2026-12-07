@@ -19,18 +19,21 @@
     {"step": "panel", "command": "python scripts/build_panel.py", "needs": "pull"},
     {"step": "research", "command": "python scripts/run_research.py all", "needs": "panel"},
     {"step": "guidance", "command": "python scripts/run_research.py guidance && python scripts/run_research.py pricing && python scripts/run_research.py guidance_early && python scripts/run_research.py pricing_early", "needs": "research"},
+    {"step": "releases", "command": "python scripts/fetch_releases.py all", "needs": "panel, Compustat pull, internet (SEC EDGAR; set BEC_SEC_USER_AGENT)"},
+    {"step": "tone", "command": "python scripts/run_research.py tone_sp500", "needs": "releases, Loughran-McDonald dictionary"},
     {"step": "priors", "command": "python scripts/build_priors.py", "needs": "pull"},
     {"step": "templates", "command": "python scripts/build_templates.py", "needs": "internet (SEC)"},
     {"step": "figures", "command": "python scripts/make_figures.py", "needs": "nothing"},
     {"step": "web", "command": "python scripts/export_web.py && python scripts/make_parity_cases.py", "needs": "research, templates"},
     {"step": "tests", "command": "pytest && node tests/js/parity.mjs", "needs": "nothing (data-dependent tests skip)"}
   ],
-  "output_schemas": ["bec.beat_summary", "bec.beat_metrics", "bec.surprise_summary", "bec.surprise_metrics", "bec.reaction_summary", "bec.reaction_coefficients", "bec.decision_summary", "bec.decision_strategies", "bec.prior_sensitivity", "bec.sampler_comparison", "bec.driver_priors", "bec.template_summary", "bec.template_history", "bec.experiment_registry", "bec.base_rates_by_year", "bec.guidance_revision_summary", "bec.guidance_metrics", "bec.guidance_shares_by_year", "bec.guidance_pricing_summary", "bec.guidance_pricing_regressions", "bec.guidance_pricing_early_summary", "bec.guidance_pricing_early_regressions", "bec.guidance_proportional_odds_check", "bec.drivers_vs_consensus", "bec.tone_study"],
+  "output_schemas": ["bec.beat_summary", "bec.beat_metrics", "bec.surprise_summary", "bec.surprise_metrics", "bec.reaction_summary", "bec.reaction_coefficients", "bec.decision_summary", "bec.decision_strategies", "bec.prior_sensitivity", "bec.sampler_comparison", "bec.driver_priors", "bec.template_summary", "bec.template_history", "bec.experiment_registry", "bec.base_rates_by_year", "bec.guidance_revision_summary", "bec.guidance_metrics", "bec.guidance_shares_by_year", "bec.guidance_pricing_summary", "bec.guidance_pricing_regressions", "bec.guidance_pricing_early_summary", "bec.guidance_pricing_early_regressions", "bec.guidance_proportional_odds_check", "bec.drivers_vs_consensus", "bec.tone_study", "bec.tone_sp500", "bec.release_match"],
   "envelope_fields": ["schema", "schema_version", "generated_at", "package_version", "model_version", "git_commit", "experiment_id", "config", "config_sha256", "data_provenance", "result_kind", "payload"],
   "preregistration": {"file": "reports/PREREGISTRATION.md", "commit": "47a3ac9",
                       "addenda": [{"file": "reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md", "commit": "286ea64"},
                                   {"file": "reports/PREREGISTRATION_ADDENDUM_PRICING.md", "commit": "e832388"},
-                                  {"file": "reports/PREREGISTRATION_ADDENDUM_PRICING_EARLY.md", "commit": "810dda6"}]},
+                                  {"file": "reports/PREREGISTRATION_ADDENDUM_PRICING_EARLY.md", "commit": "810dda6"},
+                                  {"file": "reports/PREREGISTRATION_ADDENDUM_TONE.md", "commit": "3b58663"}]},
   "documentation": {"readme": "README.md", "tutorial": "docs/tutorial/00_index.md", "report": "reports/RESEARCH_REPORT.md", "api": "docs/API.md", "data": "docs/DATA.md", "architecture": "docs/ARCHITECTURE.md"},
-  "data_policy": "Licensed vendor rows (I/B/E/S, CRSP, Compustat) are never committed or published; exports contain aggregates only. SEC data are public domain."
+  "data_policy": "Licensed vendor rows (I/B/E/S, CRSP, Compustat) are never committed or published; exports contain aggregates only. SEC data are public domain; the 8-K press-release cache is kept local (size), only tone statistics are published."
 }

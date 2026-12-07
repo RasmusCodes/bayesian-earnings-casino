@@ -34,10 +34,14 @@ NumPyro).
 | HJ2 | Prices react less to the predictable part of a revision than to its surprise | **supported**: -2.74 pp [-3.60, -1.93] |
 | HJ3 | HJ1 on 2005-2014, years no forecast had touched (7,538 updates) | **not supported**, as expected in advance: -0.54 pp [-1.18, +0.03], Holm p 0.067 |
 | HJ4 | HJ2 on 2005-2014 | **supported**: -2.22 pp [-2.89, -1.58] |
+| HT1 | Press-release tone improves the reaction model's predictions (log score; every S&P 500 release, 13,567 test announcements) | **supported**: +0.00068 [+0.00007, +0.00129] per announcement, Holm p 0.014 |
+| HT2 | Tone lowers the reaction model's squared error (out-of-sample R^2) | **supported**: out-of-sample R^2 6.56% -> 6.66%, +0.10 pp [+0.02, +0.18] |
+| HT3 | Tone against the company's own earlier releases improves it too | **supported**, against the stated expectation: +0.00056 [+0.00016, +0.00096] |
 
 HG1-HG2 come from an addendum pre-registered before any guidance-revision model was fitted; HJ1-HJ2 from a second
 addendum committed before any return was related to a revision; HJ3-HJ4 from a third, committed before any forecast
-existed for 2005-2014, which also fixed the pooled 2005-2025 estimate as the headline.
+existed for 2005-2014, which also fixed the pooled 2005-2025 estimate as the headline; HT1-HT3 from a fourth,
+committed before any earnings release outside the exploratory semiconductor sample was downloaded.
 
 What it means:
 
@@ -67,9 +71,13 @@ What it means:
   significant (HJ3); without 2008-2009 it is -0.15. Analysts' consensus already sits above the previous guidance for
   about four in five of the likeliest raisers. Buying the likeliest raisers and shorting the likeliest cutters lost
   money in both periods (net Sharpe -0.59 in 2005-2014, -0.70 in 2019-2025).
-* **Management tone adds nothing measurable.** Loughran-McDonald tone of 3,170 semiconductor earnings releases, matched
-  to 1,458 announcements: +36 bp per standard deviation over the full sample (interval -1 to +78 bp), no out-of-sample
-  gain once the numbers and guidance are known (exploratory).
+* **Management tone adds a little, and it takes the whole S&P 500 to see it.** Loughran-McDonald tone of 39,342
+  earnings releases (SEC 8-K item 2.02, 2004-2025): a release one standard deviation more positive goes with about
+  +17 bp of announcement return given the numbers and guidance (interval +11 to +23 bp), the same in the fitting and
+  the test years. Out of sample it lifts R^2 from 6.56% to 6.66% (HT1-HT3); in six of seven robustness checks the
+  gain's interval includes zero, while the coefficient stays positive in all seven. The semiconductor-only study
+  (1,458 announcements) pointed the same way but could not tell its +36 bp from zero. The words arrive with the
+  numbers, so this is how prices read a release, not a trade.
 * **Heavy tails are the default.** Surprises and announcement returns need Student-t errors (fitted degrees of
   freedom 2-5); normal models are badly calibrated in the tails (PIT distance 0.18 vs 0.04 for revenue).
 * **Bayesian and penalised regression coincide at this sample size.** B4 (HMC, priors) and B5 (scikit-learn L2) give
@@ -77,9 +85,10 @@ What it means:
 
 Full write-up: [`reports/RESEARCH_REPORT.md`](reports/RESEARCH_REPORT.md). Pre-registration:
 [`reports/PREREGISTRATION.md`](reports/PREREGISTRATION.md) (committed as `47a3ac9` before any model saw 2015-2025)
-and its three addenda: guidance revisions [`reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md`](reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md)
-(`286ea64`), their pricing [`reports/PREREGISTRATION_ADDENDUM_PRICING.md`](reports/PREREGISTRATION_ADDENDUM_PRICING.md) (`e832388`)
-and the same pricing test on 2005-2014 [`reports/PREREGISTRATION_ADDENDUM_PRICING_EARLY.md`](reports/PREREGISTRATION_ADDENDUM_PRICING_EARLY.md) (`810dda6`).
+and its four addenda: guidance revisions [`reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md`](reports/PREREGISTRATION_ADDENDUM_GUIDANCE.md)
+(`286ea64`), their pricing [`reports/PREREGISTRATION_ADDENDUM_PRICING.md`](reports/PREREGISTRATION_ADDENDUM_PRICING.md) (`e832388`),
+the same pricing test on 2005-2014 [`reports/PREREGISTRATION_ADDENDUM_PRICING_EARLY.md`](reports/PREREGISTRATION_ADDENDUM_PRICING_EARLY.md) (`810dda6`)
+and management tone in every S&P 500 earnings release [`reports/PREREGISTRATION_ADDENDUM_TONE.md`](reports/PREREGISTRATION_ADDENDUM_TONE.md) (`3b58663`).
 
 ## Company templates
 
@@ -96,7 +105,7 @@ with a 5-line YAML file (`templates/companies/_TEMPLATE.yaml`).
 ```bash
 python -m venv .venv && .venv/Scripts/activate      # Windows; source .venv/bin/activate elsewhere
 pip install -r requirements.txt && pip install --no-deps -e .
-pytest                                              # 82 tests, synthetic and public data only
+pytest                                              # 83 tests, synthetic and public data only
 bec synthetic-demo                                  # beat, reaction, decision, guidance and pricing code, planted answers
 bec simulate NFLX --expect revenue=13442 eps_gaap=0.67
 bec beta 9.9 4.1 --record 7/10                      # conjugate beat-rate update
@@ -112,7 +121,8 @@ every revision as news (b_e = b_u); the demo also shows how a timid forecast pus
 
 Rebuilding the research needs your own WRDS account (`pip install -r requirements-wrds.txt`):
 `scripts/pull_wrds.py` -> `build_panel.py` -> `run_research.py all` (then `guidance`, `pricing`, `guidance_early` and
-`pricing_early`; `drivers` and `tone` are the exploratory sections) -> `build_priors.py` -> `build_templates.py` ->
+`pricing_early`; `drivers` and `tone` are the exploratory sections) -> `fetch_releases.py all` (public SEC 8-K press
+releases; set `BEC_SEC_USER_AGENT`) -> `run_research.py tone_sp500` -> `build_priors.py` -> `build_templates.py` ->
 `export_web.py` -> `make_parity_cases.py`. Everything is seeded and resumable; `docs/DATA.md` documents every rule.
 
 ## What is in the repository
@@ -122,7 +132,7 @@ Rebuilding the research needs your own WRDS account (`pip install -r requirement
 | `src/bec/inference/` | conjugate models, intervals, Monte Carlo and copulas, Metropolis-Hastings, Gibbs (incl. hierarchical Student-t), HMC, gradients, diagnostics, hierarchical grids, regression, WAIC / PSIS-LOO, NumPyro / ArviZ comparisons |
 | `src/bec/forecast/` | accounting identities, Bayesian driver models, scenario engine, sensitivity, valuation |
 | `src/bec/research/`, `src/bec/reaction/` | beat models B0-B5, surprise models S0-S2, guidance-revision models G0-G5 and their pricing test, reaction models R0-R2, decision test F0-F2, scoring rules and bootstrap |
-| `src/bec/data/` | WRDS provider (optional), point-in-time panel, SEC XBRL loader, Compustat priors, CSV import, synthetic panels |
+| `src/bec/data/` | WRDS provider (optional), point-in-time panel, SEC XBRL loader, SEC 8-K press-release fetcher, Compustat priors, CSV import, synthetic panels |
 | `src/bec/export/`, `src/bec/api/`, `src/bec/cli.py` | provenance-stamped JSON/CSV, FastAPI service, command line |
 | `web/` | the research terminal (plain JavaScript engine + SVG charts; parity-tested against Python) |
 | `docs/` | tutorial (12 chapters, 14 figures), architecture, data, APIs and output schemas |
@@ -131,7 +141,8 @@ Rebuilding the research needs your own WRDS account (`pip install -r requirement
 | `templates/` | company templates (YAML), SEC histories (CSV), CSV import templates |
 
 **Not in the repository:** I/B/E/S, CRSP and Compustat rows (licensed; `data/raw/` is git-ignored), per-event
-predictions (`results/private/`), the SEC cache. Published numbers are aggregates computed from them.
+predictions (`results/private/`), the SEC caches (XBRL facts and 8-K press releases). Published numbers are
+aggregates computed from them.
 
 ## Integration
 
