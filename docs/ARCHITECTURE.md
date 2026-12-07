@@ -33,6 +33,11 @@ announcements and turns the EX-99 exhibits into text with the standard library; 
 (resumable, throttled), and `reaction/tone.py` scores the text with the Loughran-McDonald word lists for
 `run_research.py tone_sp500`. The release cache stays local (`data/raw/releases/`).
 
+**Templates.** `forecast/templates.py` loads a template company the way the terminal runs it: the shipped SEC history
+in `templates/data/`, the population priors in `results/priors/driver_priors.json` and the templates' seed. `bec
+simulate`, the API and `scripts/build_templates.py` all use it, and `tests/test_templates.py` checks that the command
+line reproduces every probability the terminal shows.
+
 **Determinism.** Every stochastic step takes an explicit seed (`numpy.random.default_rng`, `SeedSequence.spawn` for
 chains). Re-running a section reproduces its outputs exactly.
 
@@ -40,6 +45,6 @@ chains). Re-running a section reproduces its outputs exactly.
 before it; a company's own record updates through every announcement before the forecast origin; nothing dated after
 the origin enters a forecast. Tests in `tests/test_research.py` check the origin rule on toy data.
 
-**Optional dependencies.** Core: NumPy, SciPy, pandas, PyArrow, PyYAML. Research: scikit-learn, matplotlib, DuckDB,
+**Optional dependencies.** Core: NumPy, SciPy, pandas, PyArrow (Parquet), PyYAML. Research: scikit-learn, matplotlib,
 requests. Comparisons: NumPyro/JAX, ArviZ. WRDS: SQLAlchemy, psycopg2. API: FastAPI, uvicorn. The terminal is plain
 JavaScript with no build step (the hosting site's convention), type-checked with `// @ts-check` comments.

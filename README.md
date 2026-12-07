@@ -98,16 +98,17 @@ against expectations, sensitivity and a scenario-linked valuation. Expectations 
 public** (Netflix's Q4 2026 outlook) and otherwise a labelled naive benchmark - **no analyst consensus is shipped or
 fabricated**; type your own in the terminal or import it from CSV. Example: P(Netflix Q4 2026 revenue > $13.442B
 guidance) = 0.52, P(EPS > $0.67 guidance) = 0.69; gross margin explains 53% of its EPS uncertainty. Add any company
-with a 5-line YAML file (`templates/companies/_TEMPLATE.yaml`).
+with a 5-line YAML file (`templates/companies/_TEMPLATE.yaml`): `bec simulate <TICKER>` then reads its SEC filings,
+and `scripts/build_templates.py` adds it to the terminal.
 
 ## Quick start
 
 ```bash
 python -m venv .venv && .venv/Scripts/activate      # Windows; source .venv/bin/activate elsewhere
 pip install -r requirements.txt && pip install --no-deps -e .
-pytest                                              # 83 tests, synthetic and public data only
+pytest                                              # 85 tests, synthetic and public data only
 bec synthetic-demo                                  # beat, reaction, decision, guidance and pricing code, planted answers
-bec simulate NFLX --expect revenue=13442 eps_gaap=0.67
+bec simulate NFLX --expect revenue=13442 eps_gaap=0.67   # P = 0.522 and 0.688, the terminal's numbers
 bec beta 9.9 4.1 --record 7/10                      # conjugate beat-rate update
 bec serve                                           # local API at http://127.0.0.1:8882/docs
 python -m http.server 8881 --directory web          # the terminal, offline
@@ -125,12 +126,36 @@ Rebuilding the research needs your own WRDS account (`pip install -r requirement
 releases; set `BEC_SEC_USER_AGENT`) -> `run_research.py tone_sp500` -> `build_priors.py` -> `build_templates.py` ->
 `export_web.py` -> `make_parity_cases.py`. Everything is seeded and resumable; `docs/DATA.md` documents every rule.
 
+## Status
+
+**What works**, from the repository alone:
+* The maths engine and the tutorial: every algorithm is checked against SciPy, scikit-learn, ArviZ or NumPyro, or
+  against an exact answer (85 tests; CI on Python 3.12 and 3.13).
+* Scenarios for the five templates. The terminal, `bec simulate` and the API agree exactly because they use the same
+  shipped SEC histories, population priors and seed (`tests/test_templates.py`). The browser engine matches the Python
+  code on 51 reference checks.
+* The pre-registered study, sections A-K: aggregate results in `results/`, the write-up in the report.
+  `bec synthetic-demo` runs the research code end to end on synthetic panels with planted answers.
+
+**What needs your own access:** rebuilding the study from raw data needs a WRDS account (I/B/E/S, CRSP, Compustat),
+and the tone study downloads about 40,000 press releases from SEC EDGAR.
+
+**What I chose not to build:**
+* React/TypeScript and Plotly. The terminal is plain JavaScript with its own SVG charts (hover tooltips, no build
+  step, `// @ts-check` type checking), the convention of the site that hosts it, and its engine is parity-tested
+  against the Python code.
+* PyTorch. No part of this gains from a neural network; the models are small Bayesian ones whose posteriors are
+  derived and checked by hand.
+* DuckDB. The panel of 44,005 announcements fits in memory; it is stored as Parquet and read with pandas.
+* An upload for your own company in the terminal, which runs the five templates. Other companies run through
+  `bec simulate --history your.csv`, the API, or a YAML template that `scripts/build_templates.py` adds to the terminal.
+
 ## What is in the repository
 
 | Path | Contents |
 |---|---|
 | `src/bec/inference/` | conjugate models, intervals, Monte Carlo and copulas, Metropolis-Hastings, Gibbs (incl. hierarchical Student-t), HMC, gradients, diagnostics, hierarchical grids, regression, WAIC / PSIS-LOO, NumPyro / ArviZ comparisons |
-| `src/bec/forecast/` | accounting identities, Bayesian driver models, scenario engine, sensitivity, valuation |
+| `src/bec/forecast/` | accounting identities, Bayesian driver models, scenario engine, sensitivity, valuation, template loader |
 | `src/bec/research/`, `src/bec/reaction/` | beat models B0-B5, surprise models S0-S2, guidance-revision models G0-G5 and their pricing test, reaction models R0-R2, decision test F0-F2, scoring rules and bootstrap |
 | `src/bec/data/` | WRDS provider (optional), point-in-time panel, SEC XBRL loader, SEC 8-K press-release fetcher, Compustat priors, CSV import, synthetic panels |
 | `src/bec/export/`, `src/bec/api/`, `src/bec/cli.py` | provenance-stamped JSON/CSV, FastAPI service, command line |

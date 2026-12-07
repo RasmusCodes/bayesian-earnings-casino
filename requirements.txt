@@ -7,7 +7,6 @@ PyYAML==6.0.4
 # research pipeline, figures, SEC client
 scikit-learn==1.9.1
 matplotlib==3.11.2
-duckdb==2.0.1
 requests==2.34.2
 # production-library comparisons (NUTS, diagnostics, PSIS-LOO)
 jax==0.12.1

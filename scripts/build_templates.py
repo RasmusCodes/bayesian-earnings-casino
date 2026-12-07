@@ -33,6 +33,7 @@ from bec.export.writer import envelope, write_csv, write_json  # noqa: E402
 from bec.forecast.drivers import DEFAULT_SPECS, DriverPrior, fit_drivers  # noqa: E402
 from bec.forecast.scenario import (Expectation, ValuationDials, naive_benchmark, prepare_history, run,  # noqa: E402
                                    sensitivity, valuation)
+from bec.forecast.templates import load_population_priors  # noqa: E402
 
 HIST_COLS = ["period_end", "revenue", "gross_profit", "gross_margin", "opex", "operating_income", "da", "ebitda",
              "nonop", "pretax", "tax", "tax_rate", "net_income", "eps_diluted", "shares", "cfo", "capex", "fcf",
@@ -40,11 +41,7 @@ HIST_COLS = ["period_end", "revenue", "gross_profit", "gross_margin", "opex", "o
 
 
 def load_priors() -> dict[str, DriverPrior] | None:
-    p = ROOT / "results" / "priors" / "driver_priors.json"
-    if not p.exists():
-        return None
-    d = json.loads(p.read_text(encoding="utf-8"))["payload"]
-    return {k: DriverPrior(np.asarray(v["mean"]), np.asarray(v["beta_cov"]), v["a"], v["source"]) for k, v in d.items()}
+    return load_population_priors()          # the same loader the command line and the API use
 
 
 def next_period(last: pd.Timestamp) -> str:

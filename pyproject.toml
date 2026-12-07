@@ -21,7 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # research pipeline and figures
-research = ["scikit-learn>=1.4", "matplotlib>=3.8", "duckdb>=1.0", "requests>=2.31"]
+research = ["scikit-learn>=1.4", "matplotlib>=3.8", "requests>=2.31"]
 # production-library comparisons (HMC/NUTS, diagnostics, PSIS-LOO)
 compare = ["numpyro>=0.15", "jax>=0.4.30", "arviz>=0.18"]
 # optional WRDS provider (I/B/E/S, CRSP, Compustat); needs your own WRDS account

@@ -6,18 +6,25 @@ web terminal uses a fourth, the JavaScript engine.
 ## Python
 
 ```python
+import numpy as np
 from bec.inference.conjugate import BetaBinomial
 BetaBinomial(9.9, 4.1).update(7, 10).prob_success()            # 0.704
 
-from bec.data import sec
-from bec.forecast.drivers import fit_drivers
 from bec.forecast.scenario import Expectation, prepare_history, run
-h = prepare_history(sec.load_history(1065280, "data/cache/sec"), "2015-01-01")
-ds = fit_drivers(h)                                             # Bayesian driver regressions + copula
-res = run(ds, n=20000, seed=1, expectations=[Expectation("revenue", 13442, "guidance")])
-res["expectations"][0]["p_above"]
+from bec.forecast.templates import TEMPLATE_SEED, load_population_priors, template_drivers
+ds = template_drivers("NFLX")              # shipped SEC history + population priors: the terminal's model
+res = run(ds, n=20000, seed=TEMPLATE_SEED, expectations=[Expectation("revenue", 13442, "guidance")])
+res["expectations"][0]["p_above"]                               # 0.522, as in the terminal
 sim = ds.simulate(10000, np.random.default_rng(0), shift={"rev_growth": 0.03}, sd_mult={"gross_margin": 1.5})
+
+from bec.data.csv_provider import load_history_csv              # your own company
+from bec.forecast.drivers import fit_drivers
+ds = fit_drivers(prepare_history(load_history_csv("my_history.csv")), priors=load_population_priors())
 ```
+
+The command line does the same: `bec simulate NFLX --expect revenue=13442` (add `--refresh` to read the latest SEC
+filings instead of the shipped history, `--default-priors` for weakly informative priors, `--history my.csv` for your
+own company).
 
 ## HTTP API (`uvicorn bec.api.app:app` or `bec serve`)
 
@@ -26,7 +33,7 @@ sim = ds.simulate(10000, np.random.default_rng(0), shift={"rev_growth": 0.03}, s
 | GET | `/health` | version, model version, templates, whether results / the WRDS panel are present |
 | GET | `/companies` | `[{ticker, name, sector, forecast_quarter}]` |
 | GET | `/companies/{ticker}` | the `bec.template_summary` document |
-| POST | `/simulate` | `{ticker, n, seed, expectations: [{measure, value, kind}], shift: {driver: delta}, sd_mult: {driver: k}, corr_scale}` -> quantiles and `p_above` with Monte Carlo s.e. |
+| POST | `/simulate` | `{ticker, n, seed, expectations: [{measure, value, kind}], shift: {driver: delta}, sd_mult: {driver: k}, corr_scale}` -> quantiles and `p_above` with Monte Carlo s.e.; the terminal's model (shipped history, population priors), default seed 20261201 |
 | POST | `/conjugate/beta-binomial` | `{alpha, beta, successes, trials, level}` -> posterior, mean, `p_next`, equal-tailed and HPD intervals, log evidence |
 | POST | `/conjugate/normal` | `{prior_mean, prior_sd, observation, noise_sd}` -> posterior mean/sd, weight on the observation |
 | GET | `/experiments` | the experiment registry |

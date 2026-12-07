@@ -378,7 +378,8 @@ def fit_drivers(hist: pd.DataFrame, specs: tuple[DriverSpec, ...] = DEFAULT_SPEC
     prior_R = np.eye(k) if corr_prior is None else np.asarray(corr_prior, dtype=float)
     common = R.dropna()
     if len(common) >= 6 and k > 1:
-        raw = np.corrcoef(common.to_numpy().T)
+        with np.errstate(invalid="ignore", divide="ignore"):  # a residual series that is constant gives NaN, set to 0
+            raw = np.corrcoef(common.to_numpy().T)
         raw = np.where(np.isfinite(raw), raw, 0.0)
         np.fill_diagonal(raw, 1.0)
         w = len(common) / (len(common) + corr_prior_n)

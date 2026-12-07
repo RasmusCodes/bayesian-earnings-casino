@@ -23,13 +23,10 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-import yaml
 
 from .. import MODEL_VERSION, __version__
-from ..data import sec
 from ..forecast.accounting import income_statement
-from ..forecast.drivers import fit_drivers
-from ..forecast.scenario import Expectation, prepare_history, run
+from ..forecast.templates import TEMPLATE_SEED, template_configs, template_drivers
 from ..inference.conjugate import BetaBinomial, NormalKnownVariance
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -53,7 +50,7 @@ class ExpectationIn(BaseModel):
 class SimulateIn(BaseModel):
     ticker: str = Field(..., examples=["NFLX"])
     n: int = Field(10000, ge=100, le=200000)
-    seed: int = 20261201
+    seed: int = TEMPLATE_SEED
     expectations: list[ExpectationIn] = []
     shift: dict[str, float] = {}
     sd_mult: dict[str, float] = {}
@@ -76,26 +73,12 @@ class NormalIn(BaseModel):
 
 
 def _templates() -> dict[str, dict]:
-    out = {}
-    for p in sorted((ROOT / "templates" / "companies").glob("*.yaml")):
-        if not p.name.startswith("_"):
-            cfg = yaml.safe_load(p.read_text(encoding="utf-8"))
-            out[cfg["ticker"]] = cfg
-    return out
+    return template_configs()
 
 
 @lru_cache(maxsize=16)
 def _driver_set(ticker: str):
-    cfg = _templates()[ticker]
-    raw = sec.load_history(cfg["cik"], ROOT / "data" / "cache" / "sec")
-    h = prepare_history(raw, cfg.get("history_start"), cfg.get("mask_growth_before"))
-    pri = None
-    pp = ROOT / "results" / "priors" / "driver_priors.json"
-    if pp.exists():
-        from ..forecast.drivers import DriverPrior
-        d = json.loads(pp.read_text(encoding="utf-8"))["payload"]
-        pri = {k: DriverPrior(np.asarray(v["mean"]), np.asarray(v["beta_cov"]), v["a"], v["source"]) for k, v in d.items()}
-    return fit_drivers(h, priors=pri)
+    return template_drivers(ticker)          # shipped SEC history + population priors: the terminal's model
 
 
 @app.get("/health")
@@ -130,8 +113,8 @@ def simulate(body: SimulateIn):
         raise HTTPException(404, f"unknown ticker {t}")
     try:
         ds = _driver_set(t)
-    except Exception as e:  # network / cache problems
-        raise HTTPException(503, f"could not load SEC history: {e}") from e
+    except Exception as e:  # a template without a shipped history needs the SEC (network or cache)
+        raise HTTPException(503, f"could not load the history: {e}") from e
     rng = np.random.default_rng(body.seed)
     sim = ds.simulate(body.n, rng, shift=body.shift, sd_mult=body.sd_mult, corr_scale=body.corr_scale)
     out = income_statement(sim)
